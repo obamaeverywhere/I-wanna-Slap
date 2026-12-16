@@ -1,0 +1,148 @@
+/* Photo colour assistant dialog. Shares .cr-btn styles from creator.css. */
+
+.photo-backdrop {
+  pointer-events: auto;
+  position: fixed; inset: 0; z-index: 20;
+  display: grid; place-items: center;
+  padding: 16px;
+  background: rgba(8, 4, 16, 0.66);
+  backdrop-filter: blur(6px);
+  animation: photo-fade 0.25s ease;
+}
+@keyframes photo-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.photo-dialog {
+  width: min(980px, 100%);
+  max-height: 100%;
+  display: flex; flex-direction: column;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #22143a, #150b26);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 0 0 1.5px rgba(255, 243, 224, 0.1);
+  overflow: hidden;
+  outline: none;
+}
+.photo-dialog__head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 8px; }
+.photo-dialog__head h2 { margin: 0; font-family: var(--display); font-weight: 900; font-size: 24px; color: var(--sun); }
+.photo-x {
+  width: 40px; height: 40px; border-radius: 12px; border: 0; cursor: pointer;
+  background: rgba(255, 243, 224, 0.08); color: var(--cream);
+  display: grid; place-content: center;
+}
+.photo-x:hover { background: rgba(255, 243, 224, 0.16); }
+.photo-x:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.photo-x svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+
+.photo-privacy {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin: 4px 20px 12px; padding: 12px 14px; border-radius: 14px;
+  font-size: 14px; line-height: 1.45;
+  background: rgba(59, 209, 111, 0.1); box-shadow: inset 0 0 0 1.5px rgba(59, 209, 111, 0.35);
+}
+.photo-privacy svg { flex: none; width: 22px; height: 22px; fill: none; stroke: #3bd16f; stroke-width: 2; stroke-linejoin: round; }
+
+.photo-body {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 1fr 280px; gap: 16px;
+  padding: 0 20px 20px;
+  overflow: auto;
+}
+
+.photo-stage { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.photo-view {
+  position: relative;
+  display: grid; place-items: center;
+  border-radius: 16px; overflow: hidden;
+  background: repeating-conic-gradient(#1c1030 0 25%, #221538 0 50%) 0 0 / 24px 24px;
+  min-height: 240px;
+}
+.photo-canvas {
+  display: block; max-width: 100%; max-height: min(58vh, 560px);
+  cursor: crosshair; touch-action: none;
+  outline: none;
+}
+.photo-canvas:focus-visible { outline: 3px solid var(--sun); outline-offset: -3px; }
+.photo-loupe {
+  position: absolute; pointer-events: none;
+  width: 132px; height: 132px; border-radius: 50%;
+  transform: translate(16px, 16px);
+  box-shadow: 0 0 0 3px var(--cream), 0 0 0 6px var(--ink), 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.photo-drop {
+  position: relative;
+  display: grid; place-items: center; align-content: center; gap: 8px; text-align: center;
+  min-height: 300px; padding: 24px;
+  border-radius: 16px; cursor: pointer;
+  background: rgba(255, 243, 224, 0.04);
+  box-shadow: inset 0 0 0 2px rgba(255, 243, 224, 0.18);
+  border: 2px dashed rgba(255, 243, 224, 0.0);
+  transition: background 0.15s;
+}
+.photo-drop:hover, .photo-drop:focus-within { background: rgba(56, 225, 255, 0.08); box-shadow: inset 0 0 0 2px var(--cyan); }
+.photo-drop svg { width: 54px; height: 54px; fill: none; stroke: var(--cyan); stroke-width: 1.6; stroke-linejoin: round; }
+.photo-drop strong { font-family: var(--display); font-size: 20px; }
+.photo-drop span { font-size: 13px; opacity: 0.65; max-width: 320px; line-height: 1.4; }
+.photo-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+
+.photo-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-thumb {
+  position: relative;
+  display: inline-flex; align-items: center;
+  border-radius: 10px; overflow: hidden;
+  background: rgba(255, 243, 224, 0.08); box-shadow: inset 0 0 0 1.5px rgba(255, 243, 224, 0.14);
+  font: 700 13px/1 var(--ui);
+}
+.photo-thumb.is-active { box-shadow: inset 0 0 0 2px var(--sun); }
+.photo-thumb button {
+  font: inherit; color: var(--cream); background: transparent; border: 0; cursor: pointer; padding: 9px 10px;
+}
+.photo-thumb button:focus-visible { outline: 3px solid var(--sun); outline-offset: -3px; }
+.photo-thumb__x { font-size: 16px !important; padding: 6px 10px 6px 4px !important; opacity: 0.7; }
+.photo-thumb__x:hover { opacity: 1; color: var(--coral) !important; }
+.photo-thumb--add { padding: 9px 12px; cursor: pointer; color: var(--cyan); }
+.photo-thumb--add:focus-within { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+.photo-side { display: flex; flex-direction: column; gap: 10px; }
+.photo-targets { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.photo-targets legend {
+  padding: 0; margin-bottom: 8px;
+  font: 800 12px/1 var(--ui); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.62;
+}
+.photo-target {
+  position: relative;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: 14px; cursor: pointer;
+  background: rgba(255, 243, 224, 0.06); box-shadow: inset 0 0 0 1.5px rgba(255, 243, 224, 0.12);
+}
+.photo-target.is-active { background: rgba(255, 210, 63, 0.12); box-shadow: inset 0 0 0 2px var(--sun); }
+.photo-target input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.photo-target:focus-within { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.photo-target__swatch {
+  width: 34px; height: 34px; border-radius: 50%; flex: none;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.3), 0 0 0 2px rgba(255, 243, 224, 0.25);
+}
+.photo-target__swatch[data-empty='true'] {
+  background: repeating-linear-gradient(45deg, transparent 0 4px, rgba(255, 243, 224, 0.15) 4px 6px) !important;
+}
+.photo-target__text { display: grid; gap: 3px; }
+.photo-target__text strong { font-size: 15px; }
+.photo-target__text small { font-size: 12px; opacity: 0.65; font-variant-numeric: tabular-nums; }
+
+.photo-hint { margin: 0; font-size: 13px; line-height: 1.4; opacity: 0.75; }
+.photo-status { margin: 0; min-height: 1.4em; font-size: 13px; line-height: 1.4; color: var(--cyan); }
+.photo-error {
+  margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4;
+  background: rgba(255, 90, 60, 0.14); box-shadow: inset 0 0 0 1.5px rgba(255, 90, 60, 0.45);
+}
+.photo-actions { margin-top: auto; display: grid; gap: 8px; }
+.photo-actions .cr-btn { width: 100%; padding: 13px 14px; }
+
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .photo-backdrop { padding: 0; place-items: stretch; }
+  .photo-dialog { border-radius: 0; width: 100%; height: 100%; }
+  .photo-body { grid-template-columns: 1fr; padding: 0 14px 14px; }
+  .photo-privacy { margin: 4px 14px 10px; font-size: 13px; }
+  .photo-dialog__head { padding: 14px 14px 6px; }
+  .photo-canvas { max-height: 42vh; }
+  .photo-drop { min-height: 200px; }
+}

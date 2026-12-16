@@ -1,0 +1,360 @@
+/**
+ * Deterministic combat simulation. See types.ts for the contract and rules.ts for slap timing.
+ *
+ * Order of one 'fighting' tick (not in hitstop):
+ *   1. blockHeld <- input.block
+ *   2. advance every fighter's action (actionTick++, finished actions transition; whiffs are
+ *      reported when a slap leaves its active window without connecting)
+ *   3. free fighters (idle/block) start new actions from their input. Priority: dodge > slap >
+ *      taunt > block. Because this runs after step 2, an action ending this tick can be followed
+ *      by a buffered press on the very same tick.
+ *   4. hit resolution for slaps in their active window, computed from a snapshot so both fighters
+ *      are treated symmetrically (simultaneous slaps trade)
+ *   5. movement (knockback slide, walk back to the mark, arena clamp, separation)
+ *   6. KO check, then the round clock (KO wins over a time-out on the same tick)
+ *
+ * The state passed in is never mutated: stepMatch works on a fresh copy.
+ */
+import { ARENA_HALF_WIDTH, COUNTDOWN_SECONDS, MAX_HP, ROUND_OVER_SECONDS, ROUND_TIME_SECONDS, ROUNDS_TO_WIN, START_X, TICK_RATE } from '../constants'
+import { nextRandom } from './rng'
+import { isCounterable, isFree, isInvulnerable, isSlapActive, overextendTicks } from './rules'
+import { BLOCK, COUNTER, DAMAGE_VARIANCE, DODGE, MATCH_RULES, MOVEMENT, REACH, SEPARATION, SLAP, SLIDE_STOP_SPEED, TAUNT } from './tuning'
+import type { FighterAction, FighterIndex, FighterInput, FighterState, MatchConfig, MatchState, SimEvent, SlapPower, StepResult } from './types'
+
+const COUNTDOWN_TICKS = COUNTDOWN_SECONDS * TICK_RATE
+const ROUND_OVER_TICKS = ROUND_OVER_SECONDS * TICK_RATE
+const ROUND_TICKS = ROUND_TIME_SECONDS * TICK_RATE
+
+const other = (i: FighterIndex): FighterIndex => (i === 0 ? 1 : 0)
+const startX = (i: FighterIndex): number => (i === 0 ? -START_X : START_X)
+
+function freshFighter(index: FighterIndex, roundsWon: number): FighterState {
+  return {
+    hp: MAX_HP,
+    action: 'idle',
+    actionTick: 0,
+    slapPower: 'quick',
+    x: startX(index),
+    vx: 0,
+    facing: index === 0 ? 1 : -1,
+    roundsWon,
+    blockHeld: false,
+  }
+}
+
+function setAction(f: FighterState, action: FighterAction): void {
+  f.action = action
+  f.actionTick = 0
+}
+
+export function createMatch(config: MatchConfig): MatchState {
+  return {
+    tick: 0,
+    phase: 'countdown',
+    phaseTick: 0,
+    round: 1,
+    timerTicks: ROUND_TICKS,
+    hitstopTicks: 0,
+    fighters: [freshFighter(0, 0), freshFighter(1, 0)],
+    rng: config.seed >>> 0,
+    winner: null,
+  }
+}
+
+export function stepMatch(state: MatchState, inputs: readonly [FighterInput, FighterInput]): StepResult {
+  const events: SimEvent[] = []
+  const s: MatchState = {
+    ...state,
+    tick: state.tick + 1,
+    phaseTick: state.phaseTick + 1,
+    fighters: [{ ...state.fighters[0] }, { ...state.fighters[1] }],
+  }
+  switch (state.phase) {
+    case 'countdown':
+      stepCountdown(s, state.phaseTick, events)
+      break
+    case 'fighting':
+      stepFighting(s, inputs, events)
+      break
+    case 'roundOver':
+      stepRoundOver(s, events)
+      break
+    case 'matchOver':
+      stepAmbient(s)
+      break
+  }
+  return { state: s, events }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phases
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * `roundStart` + `countdown 3` on the first countdown tick, then 2 and 1 each second, and
+ * `countdown 0` ("SLAP!") on the tick the phase switches to 'fighting'. Inputs are ignored.
+ */
+function stepCountdown(s: MatchState, prevPhaseTick: number, events: SimEvent[]): void {
+  if (prevPhaseTick === 0) events.push({ type: 'roundStart', round: s.round })
+  if (prevPhaseTick % TICK_RATE === 0 && prevPhaseTick < COUNTDOWN_TICKS) {
+    events.push({ type: 'countdown', value: COUNTDOWN_SECONDS - prevPhaseTick / TICK_RATE })
+  }
+  for (const f of s.fighters) f.actionTick++
+  if (s.phaseTick >= COUNTDOWN_TICKS) {
+    s.phase = 'fighting'
+    s.phaseTick = 0
+    events.push({ type: 'countdown', value: 0 })
+  }
+}
+
+function stepFighting(s: MatchState, inputs: readonly [FighterInput, FighterInput], events: SimEvent[]): void {
+  // Hitstop: everything (actions, movement, round clock) is frozen; only tick/phaseTick advance.
+  if (s.hitstopTicks > 0) {
+    s.hitstopTicks--
+    return
+  }
+  const [f0, f1] = s.fighters
+  f0.blockHeld = inputs[0].block
+  f1.blockHeld = inputs[1].block
+
+  advanceAction(s, 0, events)
+  advanceAction(s, 1, events)
+  applyInput(s, 0, inputs[0], events)
+  applyInput(s, 1, inputs[1], events)
+  resolveHits(s, events)
+  moveFighters(s)
+
+  const ko0 = f0.hp <= 0
+  const ko1 = f1.hp <= 0
+  if (ko0 || ko1) {
+    if (ko0) setAction(f0, 'ko')
+    if (ko1) setAction(f1, 'ko')
+    // Double KO (simultaneous trade) awards no round point.
+    const winner: FighterIndex | null = ko0 && ko1 ? null : ko0 ? 1 : 0
+    if (winner !== null) events.push({ type: 'ko', winner, loser: other(winner) })
+    endRound(s, winner, 'ko', events)
+    return
+  }
+
+  s.timerTicks = Math.max(0, s.timerTicks - 1)
+  if (s.timerTicks === 0) {
+    // Time-out: higher hp wins the round; exact tie awards no point.
+    const winner: FighterIndex | null = f0.hp === f1.hp ? null : f0.hp > f1.hp ? 0 : 1
+    endRound(s, winner, 'time', events)
+  }
+}
+
+function endRound(s: MatchState, winner: FighterIndex | null, reason: 'ko' | 'time', events: SimEvent[]): void {
+  s.phase = 'roundOver'
+  s.phaseTick = 0
+  for (const i of [0, 1] as const) {
+    const f = s.fighters[i]
+    f.blockHeld = false
+    if (i === winner) {
+      f.roundsWon++
+      setAction(f, 'victory')
+    } else if (f.action !== 'ko') {
+      setAction(f, 'idle')
+    }
+  }
+  events.push({ type: 'roundEnd', round: s.round, winner, reason })
+}
+
+/** Round-over: fighters keep animating/sliding (the KO fall), then next round or match end. */
+function stepRoundOver(s: MatchState, events: SimEvent[]): void {
+  stepAmbient(s)
+  if (s.phaseTick < ROUND_OVER_TICKS) return
+
+  const [f0, f1] = s.fighters
+  let matchWinner: FighterIndex | null = null
+  if (f0.roundsWon >= ROUNDS_TO_WIN) matchWinner = 0
+  else if (f1.roundsWon >= ROUNDS_TO_WIN) matchWinner = 1
+  else if (s.round >= MATCH_RULES.maxRounds) {
+    // Round cap reached (only possible after drawn rounds): more rounds won, else seeded coin flip.
+    if (f0.roundsWon !== f1.roundsWon) matchWinner = f0.roundsWon > f1.roundsWon ? 0 : 1
+    else {
+      const [r, next] = nextRandom(s.rng)
+      s.rng = next
+      matchWinner = r < 0.5 ? 0 : 1
+    }
+  }
+
+  if (matchWinner !== null) {
+    s.phase = 'matchOver'
+    s.phaseTick = 0
+    s.winner = matchWinner
+    const w = s.fighters[matchWinner]
+    if (w.action !== 'victory') setAction(w, 'victory')
+    events.push({ type: 'matchEnd', winner: matchWinner })
+    return
+  }
+
+  // Next round: full reset except rounds won.
+  s.round++
+  s.phase = 'countdown'
+  s.phaseTick = 0
+  s.timerTicks = ROUND_TICKS
+  s.hitstopTicks = 0
+  s.fighters = [freshFighter(0, f0.roundsWon), freshFighter(1, f1.roundsWon)]
+}
+
+/** Non-fighting phases after a round: animations and slides continue, hitstop still drains. */
+function stepAmbient(s: MatchState): void {
+  if (s.hitstopTicks > 0) {
+    s.hitstopTicks--
+    return
+  }
+  for (const f of s.fighters) f.actionTick++
+  moveFighters(s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fighting-tick steps
+// ---------------------------------------------------------------------------------------------
+
+function advanceAction(s: MatchState, i: FighterIndex, events: SimEvent[]): void {
+  const f = s.fighters[i]
+  const slap = SLAP[f.slapPower]
+  f.actionTick++
+  switch (f.action) {
+    case 'windup':
+      if (f.actionTick >= slap.windup) setAction(f, 'slap')
+      break
+    case 'slap':
+      // Still in 'slap' at the end of the active window => it never connected.
+      if (f.actionTick === slap.active) {
+        const defender = s.fighters[other(i)]
+        events.push(defender.action === 'dodge' ? { type: 'dodged', attacker: i, defender: other(i) } : { type: 'whiff', attacker: i })
+      }
+      if (f.actionTick >= slap.active + overextendTicks(f.slapPower)) setAction(f, 'recover')
+      break
+    case 'recover':
+      if (f.actionTick >= slap.recover) setAction(f, 'idle')
+      break
+    case 'hitstun':
+      if (f.actionTick >= slap.hitstun) setAction(f, 'idle')
+      break
+    case 'blockstun':
+      if (f.actionTick >= BLOCK.blockstun) setAction(f, 'idle')
+      break
+    case 'dodge':
+      if (f.actionTick >= DODGE.duration) setAction(f, 'idle')
+      break
+    case 'taunt':
+      if (f.actionTick >= TAUNT.duration) setAction(f, 'idle')
+      break
+    default:
+      break
+  }
+}
+
+function applyInput(s: MatchState, i: FighterIndex, input: FighterInput, events: SimEvent[]): void {
+  const f = s.fighters[i]
+  if (!isFree(f.action)) return
+  if (input.dodge) {
+    setAction(f, 'dodge')
+  } else if (input.slap === 'quick' || input.slap === 'heavy') {
+    setAction(f, 'windup')
+    f.slapPower = input.slap
+    events.push({ type: 'slapStart', fighter: i, power: input.slap })
+  } else if (input.taunt) {
+    setAction(f, 'taunt')
+    events.push({ type: 'taunt', fighter: i })
+  } else if (f.blockHeld) {
+    if (f.action !== 'block') setAction(f, 'block')
+  } else if (f.action === 'block') {
+    setAction(f, 'idle')
+  }
+}
+
+type Outcome =
+  | { kind: 'hit'; attacker: FighterIndex; power: SlapPower; counter: boolean }
+  | { kind: 'blocked'; attacker: FighterIndex; power: SlapPower }
+
+/** Decides what an active slap does to the defender this tick, or null if nothing happens yet. */
+function checkSlap(a: FighterState, d: FighterState, attacker: FighterIndex): Outcome | null {
+  if (!isSlapActive(a)) return null
+  if (Math.abs(a.x - d.x) > REACH) return null // may still connect on a later active tick
+  if (d.action === 'ko' || d.action === 'victory') return null
+  if (isInvulnerable(d)) return null // reported as 'dodged' when the active window ends
+  const towardAttacker = a.x > d.x ? 1 : -1
+  const guarding = d.blockHeld && (d.action === 'idle' || d.action === 'block' || d.action === 'blockstun')
+  if (guarding && d.facing === towardAttacker) return { kind: 'blocked', attacker, power: a.slapPower }
+  return { kind: 'hit', attacker, power: a.slapPower, counter: isCounterable(d) }
+}
+
+function rollDamage(s: MatchState, base: number): number {
+  const [r, next] = nextRandom(s.rng)
+  s.rng = next
+  const factor = 1 + (r * 2 - 1) * DAMAGE_VARIANCE.spread
+  return Math.max(1, Math.round(base * factor))
+}
+
+function resolveHits(s: MatchState, events: SimEvent[]): void {
+  // Decide from a snapshot so the order of fighters never matters (simultaneous slaps trade).
+  const snap = [{ ...s.fighters[0] }, { ...s.fighters[1] }] as const
+  const outcomes: Outcome[] = []
+  for (const i of [0, 1] as const) {
+    const o = checkSlap(snap[i], snap[other(i)], i)
+    if (o) outcomes.push(o)
+  }
+  // Attackers first: a slap connects at most once, the attacker leaves 'slap' immediately.
+  for (const o of outcomes) setAction(s.fighters[o.attacker], 'recover')
+  // Then the defenders (so in a trade the hitstun is not overwritten by the recover above).
+  for (const o of outcomes) {
+    const ai = o.attacker
+    const di = other(ai)
+    const a = s.fighters[ai]
+    const d = s.fighters[di]
+    // Power comes from the snapshot outcome: in a mixed trade the live slapPower of a fighter may
+    // already have been overwritten by the hitstun bookkeeping below.
+    const slap = SLAP[o.power]
+    const away = d.x === a.x ? (di === 0 ? -1 : 1) : Math.sign(d.x - a.x)
+    if (o.kind === 'blocked') {
+      const chip = Math.max(1, Math.round(rollDamage(s, slap.damage) * BLOCK.chipRatio))
+      d.hp = Math.max(0, d.hp - chip)
+      setAction(d, 'blockstun')
+      d.vx = away * slap.knockback * BLOCK.knockbackRatio
+      events.push({ type: 'blocked', attacker: ai, defender: di, chip, hp: d.hp })
+    } else {
+      const damage = rollDamage(s, slap.damage * (o.counter ? COUNTER.damageMultiplier : 1))
+      d.hp = Math.max(0, d.hp - damage)
+      setAction(d, 'hitstun')
+      d.slapPower = o.power // hitstun length follows the power of the slap received
+      d.blockHeld = false
+      d.vx = away * slap.knockback
+      s.hitstopTicks = Math.max(s.hitstopTicks, slap.hitstop + (o.counter ? COUNTER.extraHitstop : 0))
+      events.push({ type: 'hit', attacker: ai, defender: di, damage, power: o.power, counter: o.counter, hp: d.hp })
+    }
+  }
+}
+
+function moveFighters(s: MatchState): void {
+  const limit = ARENA_HALF_WIDTH
+  for (const i of [0, 1] as const) {
+    const f = s.fighters[i]
+    if (f.vx !== 0) {
+      f.x += f.vx
+      f.vx *= MOVEMENT.friction
+      if (Math.abs(f.vx) < SLIDE_STOP_SPEED) f.vx = 0
+    } else if (f.action === 'idle' || f.action === 'block') {
+      // Walk back to the mark (also while guarding, so a turtling fighter is not pushed out of reach forever).
+      const delta = startX(i) - f.x
+      f.x += Math.sign(delta) * Math.min(Math.abs(delta), MOVEMENT.returnSpeed)
+    }
+    if (f.x > limit || f.x < -limit) {
+      f.x = Math.max(-limit, Math.min(limit, f.x))
+      f.vx = 0 // hit the stage edge
+    }
+  }
+  // Player 0 always stays left of player 1 by at least SEPARATION.min.
+  const [f0, f1] = s.fighters
+  if (f1.x - f0.x < SEPARATION.min) {
+    const half = SEPARATION.min / 2
+    const center = Math.max(-limit + half, Math.min(limit - half, (f0.x + f1.x) / 2))
+    f0.x = center - half
+    f1.x = center + half
+    f0.vx = Math.min(f0.vx, 0)
+    f1.vx = Math.max(f1.vx, 0)
+  }
+}

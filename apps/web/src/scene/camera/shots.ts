@@ -1,4 +1,4 @@
-import type { CameraShot } from '../../state/gameStore'
+import { START_X } from '@slap/shared'
 
 export interface ShotSpec {
   position: [number, number, number]
@@ -6,17 +6,10 @@ export interface ShotSpec {
   fov: number
 }
 
-/** Fighters stand on the X axis facing each other. Exported so the scene and camera agree. */
-export const FIGHTER_X = 1.25
+/** Fighters stand on the X axis facing each other (from the shared sim constants). */
+export const FIGHTER_X = START_X
 
-/** Arena framings. The menu shot is computed separately because it orbits. */
-export const ARENA_SHOTS: Record<CameraShot, ShotSpec> = {
-  wide: { position: [0, 2.1, 6.6], target: [0, 1.1, 0], fov: 36 },
-  // Three-quarter close-ups from the front-side, so faces read clearly.
-  p1: { position: [0.7, 1.8, 1.5], target: [-FIGHTER_X, 1.55, 0], fov: 34 },
-  p2: { position: [-0.7, 1.8, 1.5], target: [FIGHTER_X, 1.55, 0], fov: 34 },
-}
-
+/** Menu / lobby: a slow low-angle orbit. */
 export const MENU_ORBIT = {
   radius: 7.8,
   height: 1.7,
@@ -24,6 +17,21 @@ export const MENU_ORBIT = {
   fov: 34,
   /** Radians either side of straight-on. */
   sweep: 0.55,
-  /** Radians per second of the slow sweep. */
+  /** Sweep speed factor. */
   speed: 0.06,
 }
+
+/** Creator: the preview character stands at the origin facing +Z. */
+export const CREATOR_SHOT: ShotSpec = { position: [0, 1.45, 4.7], target: [0, 1.12, 0], fov: 33 }
+
+/** Match: the camera tracks the fighters' midpoint and pulls back as they separate. */
+export const MATCH_FRAMING = {
+  height: 2.0,
+  baseDistance: 5.0,
+  distancePerSeparation: 0.65,
+  targetY: 1.1,
+  fov: 36,
+}
+
+/** Close-up of one fighter, from the front-side (used by focusFighter, e.g. on KO). */
+export const FOCUS_FRAMING = { side: 1.9, height: 1.75, depth: 1.6, targetY: 1.45, fov: 34 }

@@ -2,15 +2,19 @@
   "name": "i-wanna-slap",
   "private": true,
   "version": "0.1.0",
-  "description": "I WANNA SLAP — a browser-based 3D cartoon slap-fighting game (monorepo root).",
+  "description": "I WANNA SLAP \u2014 a browser-based 3D cartoon slap-fighting game (monorepo root).",
   "workspaces": [
+    "packages/*",
     "apps/*"
   ],
   "scripts": {
     "dev": "npm run dev -w @slap/web",
+    "dev:server": "npm run dev -w @slap/server",
+    "start:server": "npm run start -w @slap/server",
     "build": "npm run build -w @slap/web",
     "preview": "npm run preview -w @slap/web",
-    "typecheck": "npm run typecheck -w @slap/web"
+    "test": "npm run test -w @slap/shared -w @slap/server",
+    "typecheck": "npm run typecheck -w @slap/shared -w @slap/server -w @slap/web"
   },
   "engines": {
     "node": ">=20.19"

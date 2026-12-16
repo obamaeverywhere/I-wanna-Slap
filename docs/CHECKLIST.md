@@ -20,6 +20,8 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ not started
   - No page errors. One harmless library warning (see below).
 - 🟡 Implemented but not observed: adaptive pixel ratio (`PerformanceMonitor`) never triggered in testing; the touch-only hiding of key hints hasn't been tested on a real touch device
 
+> These M1 items were later superseded by the full-game build: the arena HUD and camera-shot buttons, and keys 1/2/3. The full-game section below has the details.
+
 ### Known limitations / follow-ups
 - Characters are procedural stand-ins, not rigged GLBs, and the meshes are not merged (≈100 draw calls per fighter). Fine for two fighters; revisit with real assets.
 - R3F 9.8 internally uses the deprecated `THREE.Clock` and logs one console warning. This is harmless and should go away when R3F updates.
@@ -29,32 +31,54 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ not started
 - On portrait phones, the jumbotron text sits behind the HUD nameplates in the wide shot.
 - Brief note: the architecture write-up was produced alongside Milestone 1 rather than before it. From M2 on, the plan comes first.
 
-## Milestone 2: Character creator (manual) ⬜
-- ⬜ Appearance schema validation (shared package)
-- ⬜ Creator UI: face shape, hair style/colour, eye colour, skin tone, clothing, accessories, proportions
-- ⬜ Live 3D preview using the character contract
-- ⬜ Local save of created characters
+## Full game build (multi-agent, branch `full-game`) ✅ 2026-12-16
+Built by seven parallel workstreams against shared contracts, then integrated and verified by the coordinator.
 
-## Milestone 3: Character pipeline (GLB) ⬜
-- ⬜ Standard rig spec (bone names, blend-shape names) documented
-- ⬜ `GltfCharacter` implementing `CharacterProps`
-- ⬜ Animation clips (idle, slap, dodge, block, hit, KO) + blending
-- ⬜ Asset optimisation (meshopt/Draco, KTX2 textures)
+- ✅ **Shared combat sim** (`packages/shared`)
+  - Deterministic 30 Hz.
+  - Quick and heavy slaps, block (chip damage), dodge (invulnerable frames), counters, knockback, hitstop.
+  - Rounds (best of 3), timer, tiebreak.
+  - 3-level bot and input buffer.
+- ✅ **Practice mode**
+  - Keyboard and touch controls.
+  - Match HUD: health, round pips, timer, banners, pause, results, rematch, difficulty.
+- ✅ **Animations**
+  - Windup, slap, whiff, recover, block, blockstun, dodge, hitstun, KO fall, taunt, victory.
+  - Cross-fades, springs, facial reactions.
+- ✅ **Character creator**
+  - 11 hair styles, 5 face shapes, outfits, accessories, proportions, handedness, name, presets, randomize.
+  - Saved locally.
+  - Photo-assisted colour picking that stays on the device.
+- ✅ **Effects and audio**
+  - Pooled particles and comic words.
+  - Shake, KO focus, slow-mo, chromatic pulse.
+  - Every sound synthesised in code, with mute.
+- ✅ **Multiplayer server** (`apps/server`)
+  - Private rooms with 8-character codes, 2-player cap.
+  - Ready-up and rematch.
+  - Server-authoritative sim; duplicate and replayed intents rejected; rate limits; origin allowlist.
+  - Reconnect with a 30 s grace period that pauses the match.
+- ✅ **Online client and lobby**
+  - Invite links (`?room=CODE`).
+  - Interpolation about 83 ms behind; no outcome prediction.
+  - Reconnect overlays; resume on reload.
+- ✅ **Coordinator-verified**:
+  - `npm run typecheck` is clean and 94 tests pass (65 shared, 29 server).
+  - **Production build, two separate browsers:** create → invite link → join → ready → slap.
+    - Health matched on both clients (`[100,92]`).
+    - Reload mid-match resumed the seat.
+    - Return slap gave `[92,92]` on both.
+  - **Raw socket:** a duplicate and a replayed seq were applied once.
+  - **Pages-style build** (no server URL): Play Online is disabled with an honest note.
+  - Dev hooks are absent from the production bundle.
 
-## Milestone 4: Local combat prototype ⬜
-- ⬜ Character controller & Rapier physics
-- ⬜ Slap, dodge, block; hit detection; damage; knockback & reactions
-- ⬜ Facial reactions, camera shake, hit-stop, particles, audio
-- ⬜ Rounds & match flow
-
-## Milestone 5: Multiplayer ⬜
-- ⬜ `apps/server` (Node + Socket.IO), private rooms, invite links, 2-player cap
-- ⬜ Ready-up sync, server-authoritative state & attack validation, duplicate-event protection
-- ⬜ Interpolation, client prediction, disconnect/reconnect
-
-## Milestone 6: Photo-based characters ⬜
-- ⬜ Private upload flow with validation and minimal retention
-- ⬜ Generation/commission pipeline → rigged GLB with blend shapes (human-in-the-loop; no "one-photo magic")
-
-## Later
-- ⬜ PostgreSQL persistence · ⬜ Deploy (Vercel + Node host) · ⬜ Performance passes on real devices
+### Not done or not verified
+- ⬜ **Hosting the game server.** It needs your Render, Railway or Fly account; see `docs/systems/server.md`. Until then the live site is practice-only.
+- ⬜ **Real devices.** Touch, performance and audio have not been listened to or felt by a human.
+- ⬜ **Rigged GLB characters and the photo-to-3D pipeline.** These need human 3D work; the pipeline is documented in `docs/systems/photo-pipeline.md`.
+- ⬜ **PostgreSQL persistence.** Characters are saved in the browser only.
+- ⬜ **The lobby sheet** covers the fighters' legs in portrait.
+- ⬜ **Known nits:**
+  - The server sends `OPPONENT_LEFT` (not `EXPIRED`) when the grace period runs out.
+  - Repeated reconnects each restart the grace window.
+  - Faces are partly in profile on the match camera (mitigated with a 0.32 rad turn toward the camera).

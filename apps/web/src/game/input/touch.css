@@ -1,0 +1,80 @@
+/* On-screen touch controls. Sits at the bottom; the match HUD bars live at the top. */
+.touch {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 0 max(14px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  display: flex; align-items: flex-end; justify-content: space-between;
+  pointer-events: none;
+  z-index: 5;
+  transition: opacity 0.2s ease;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.touch.is-hidden { opacity: 0; visibility: hidden; }
+.touch--mirror { flex-direction: row-reverse; }
+
+.touch__cluster { position: relative; display: flex; align-items: flex-end; gap: 12px; }
+.touch__cluster--guard { flex-direction: column; align-items: flex-start; }
+.touch__cluster--slap { flex-direction: column; align-items: flex-end; }
+.touch--mirror .touch__cluster--guard { align-items: flex-end; }
+.touch--mirror .touch__cluster--slap { align-items: flex-start; }
+
+.tpad {
+  pointer-events: auto;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  border: 0; border-radius: 50%; padding: 0; cursor: pointer;
+  display: grid; place-content: center; justify-items: center; gap: 2px;
+  font-family: var(--display); font-weight: 900; letter-spacing: 0.03em; color: var(--cream);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  background: rgba(18, 10, 31, 0.55);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 0 2.5px rgba(255, 243, 224, 0.28), 0 6px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s ease-out, box-shadow 0.08s, background 0.08s;
+}
+.tpad__label { font-size: 15px; line-height: 1; }
+.tpad__sub { font: 800 10px/1 var(--ui); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+.tpad.is-pressed { transform: translateY(4px) scale(0.94); box-shadow: inset 0 0 0 3px rgba(255, 243, 224, 0.6), 0 2px 0 rgba(0, 0, 0, 0.35); }
+
+.tpad--quick {
+  width: 104px; height: 104px;
+  background: radial-gradient(circle at 50% 35%, #ff8a70, var(--coral) 60%, #c83820);
+  box-shadow: inset 0 0 0 3px rgba(255, 243, 224, 0.35), 0 6px 0 #a82a17, 0 10px 24px rgba(255, 90, 60, 0.35);
+}
+.tpad--quick .tpad__label { font-size: 22px; }
+.tpad--quick.is-pressed { box-shadow: inset 0 0 0 4px var(--sun), 0 2px 0 #a82a17, 0 0 30px rgba(255, 210, 63, 0.6); }
+
+.tpad--heavy {
+  width: 80px; height: 80px; margin-right: 66px;
+  background: radial-gradient(circle at 50% 35%, #ffe27a, var(--sun) 60%, #d9a815);
+  color: var(--ink); text-shadow: none;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.35), 0 6px 0 #9c7408, 0 10px 22px rgba(255, 210, 63, 0.3);
+}
+.tpad--heavy.is-pressed { box-shadow: inset 0 0 0 4px var(--cream), 0 2px 0 #9c7408, 0 0 28px rgba(255, 210, 63, 0.7); }
+.touch--mirror .tpad--heavy { margin-right: 0; margin-left: 66px; }
+
+.tpad--block { width: 98px; height: 98px; }
+.tpad--block.is-pressed { background: rgba(56, 225, 255, 0.4); box-shadow: inset 0 0 0 4px var(--cyan), 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 26px rgba(56, 225, 255, 0.55); }
+.tpad--dodge { width: 72px; height: 72px; margin-left: 60px; }
+.tpad--dodge .tpad__label { font-size: 13px; }
+.touch--mirror .tpad--dodge { margin-left: 0; margin-right: 60px; }
+.tpad--dodge.is-pressed { background: rgba(255, 61, 154, 0.4); box-shadow: inset 0 0 0 3px var(--pink), 0 2px 0 rgba(0, 0, 0, 0.35); }
+
+.tpad--taunt { width: 58px; height: 58px; margin-bottom: 6px; align-self: flex-end; }
+.tpad--taunt .tpad__label { font-size: 11px; }
+
+@media (min-width: 900px) and (min-height: 600px) {
+  .tpad--quick { width: 120px; height: 120px; }
+  .tpad--block { width: 112px; height: 112px; }
+}
+@media (max-height: 460px) {
+  /* Landscape phones: tighter so the fighters stay visible. */
+  .tpad--quick { width: 88px; height: 88px; }
+  .tpad--heavy { width: 66px; height: 66px; }
+  .tpad--block { width: 84px; height: 84px; }
+  .tpad--dodge { width: 62px; height: 62px; }
+  .touch { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+
+/* The audio workstream's mute toggle is fixed at the bottom-left corner (36px, z 50):
+   lift whichever cluster sits on the left so no pad hides under it. */
+.touch:not(.touch--mirror) .touch__cluster--guard,
+.touch--mirror .touch__cluster--slap { margin-bottom: 40px; }

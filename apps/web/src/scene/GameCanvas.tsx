@@ -8,6 +8,8 @@ import { Lighting } from './arena/Lighting'
 import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
 import { PostFX } from './effects/PostFX'
+import { MatchEffects } from './effects/MatchEffects'
+import { CreatorPreview } from '../creator/CreatorPreview'
 
 /**
  * Full-screen WebGL canvas. Lazy-loaded by App so the menu shell paints before
@@ -15,6 +17,7 @@ import { PostFX } from './effects/PostFX'
  */
 export default function GameCanvas() {
   const quality = useGameStore((s) => s.quality)
+  const phase = useGameStore((s) => s.phase)
   const maxDpr = quality === 'high' ? 2 : 1.25
   // Adaptive resolution: PerformanceMonitor lowers the pixel ratio when FPS drops and restores it on recovery.
   const [dprScale, setDprScale] = useState(1)
@@ -39,6 +42,8 @@ export default function GameCanvas() {
         <Lighting />
         <Arena />
         <Fighters />
+        {phase === 'creator' && <CreatorPreview />}
+        <MatchEffects />
         <PostFX />
       </Suspense>
       <CameraRig />

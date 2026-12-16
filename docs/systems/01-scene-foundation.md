@@ -1,5 +1,12 @@
 # System: Scene foundation (Milestone 1)
 
+> **Partly superseded by the full-game build (2026-12-16):**
+> - The arena HUD, camera-shot chips, the 1/2/3 keys and `enterArena` were removed. Matches now use an automatic tracking camera with a KO close-up; see `CameraRig.tsx`.
+> - `idleAnimation.ts` moved to `scene/characters/animation/` and is now one part of the full animation system.
+> - The phases are now `menu`, `creator`, `lobby` and `match`.
+>
+> The arena, lighting and character-contract sections below still apply. See `docs/ARCHITECTURE.md` for the current structure.
+
 ## What it does
 Renders the arena with two idle fighters, a cinematic camera and the title menu. There is no gameplay yet.
 

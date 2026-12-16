@@ -1,0 +1,59 @@
+/* Mute toggle: small speaker button in the bottom-left corner (owned by audio). */
+.audio-toggle {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 50;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--cream, #fff3e0);
+  background: rgba(18, 10, 31, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 243, 224, 0.2);
+  backdrop-filter: blur(6px);
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.15s cubic-bezier(.3, 1.6, .5, 1), background 0.2s;
+}
+.audio-toggle:hover { opacity: 1; transform: scale(1.08); background: rgba(18, 10, 31, 0.75); }
+.audio-toggle:active { transform: scale(0.94); }
+.audio-toggle:focus-visible { outline: 3px solid var(--sun, #ffd23f); outline-offset: 2px; opacity: 1; }
+.audio-toggle.is-muted { color: var(--coral, #ff5a3c); opacity: 0.8; }
+
+/* Creator and lobby panels own the left edge (landscape) and the bottom (portrait): use the free top-right corner. */
+.audio-toggle--creator,
+.audio-toggle--lobby {
+  bottom: auto;
+  left: auto;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(12px + env(safe-area-inset-top));
+}
+
+/* Narrow / portrait: the main menu becomes a bottom sheet, so the button moves to the free top-left corner. */
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  .audio-toggle--menu {
+    bottom: auto;
+    top: calc(12px + env(safe-area-inset-top));
+  }
+}
+
+/* Touch devices in a match: the HUD's touch pads own both bottom corners, so sit top-right,
+   just below the health-bar row (the pause button is top-centre, bars span the top). */
+@media (hover: none) and (pointer: coarse) {
+  .audio-toggle--match {
+    bottom: auto;
+    left: auto;
+    right: calc(12px + env(safe-area-inset-right));
+    top: calc(96px + env(safe-area-inset-top));
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audio-toggle { transition: none; }
+}

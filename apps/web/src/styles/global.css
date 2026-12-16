@@ -108,44 +108,26 @@ kbd {
 .menu__actions { display: flex; flex-direction: column; gap: 14px; max-width: 320px; }
 .menu__build { margin-top: 18px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.45; }
 
-/* ---------- Arena HUD ---------- */
-.hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.5s ease 0.25s; }
-.hud.is-visible { opacity: 1; }
-.hud.is-visible > * { pointer-events: auto; }
-.hud__top { pointer-events: none !important; position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; }
+/* ---------- Shared bits ---------- */
+.btn--secondary {
+  background: linear-gradient(180deg, #4fe6ff, #22b8d8 60%, #1592b0);
+  box-shadow: 0 5px 0 #0d6077, 0 12px 26px rgba(56, 225, 255, 0.25);
+  color: var(--ink); font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 18px;
+}
+.btn--secondary:hover { transform: translateY(-2px) rotate(1deg); }
+.btn--secondary:active { transform: translateY(3px); box-shadow: 0 2px 0 #0d6077; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; filter: grayscale(0.6); }
+.btn__hint { font-size: 12px; opacity: 0.6; font-weight: 700; }
+.menu__note { margin: -6px 0 0; font-size: 13px; line-height: 1.4; opacity: 0.7; }
 
-.plate {
-  display: flex; align-items: center; gap: 10px;
-  padding: 10px 16px; min-width: 220px;
-  background: linear-gradient(180deg, rgba(18, 10, 31, 0.85), rgba(18, 10, 31, 0.65));
-  backdrop-filter: blur(8px);
-  border-bottom: 4px solid var(--accent);
-  font-family: var(--display); font-weight: 900; font-size: 18px; text-transform: uppercase; letter-spacing: 0.03em;
+/* Temporary panels used by module stubs during development. */
+.stub-panel {
+  position: absolute; left: 24px; top: 50%; transform: translateY(-50%);
+  padding: 24px; border-radius: 16px; background: rgba(18, 10, 31, 0.85); backdrop-filter: blur(8px);
+  display: grid; gap: 12px; max-width: 360px;
 }
-.plate--p1 { clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%); justify-content: flex-start; }
-.plate--p2 { clip-path: polygon(0 0, 100% 0, 100% 100%, 6% 100%); justify-content: flex-end; }
-.plate__tag { font-size: 12px; padding: 4px 7px; border-radius: 6px; background: var(--accent); color: var(--ink); }
-.vs {
-  font-family: var(--display); font-weight: 900; font-size: 34px; color: var(--sun);
-  -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--coral);
-  transform: rotate(-6deg);
-}
-
-.hud__back { position: absolute; top: 18px; left: 18px; padding: 12px 14px; font-size: 14px; }
-.hud__shots {
-  position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
-  display: flex; gap: 6px; padding: 6px;
-  background: rgba(18, 10, 31, 0.6); backdrop-filter: blur(8px);
-  border-radius: 999px; box-shadow: inset 0 0 0 1.5px rgba(255, 243, 224, 0.12);
-}
-.chip {
-  font: 700 14px/1 var(--ui); color: var(--cream);
-  background: transparent; border: 0; border-radius: 999px; padding: 10px 14px;
-  display: inline-flex; gap: 8px; align-items: center; cursor: pointer;
-  transition: background 0.2s;
-}
-.chip:hover { background: rgba(255, 243, 224, 0.1); }
-.chip.is-active { background: var(--cream); color: var(--ink); }
+.stub-panel--corner { top: 18px; transform: none; padding: 0; background: none; }
+.stub-panel h2 { margin: 0; font-family: var(--display); }
 
 /* ---------- Narrow / portrait screens ---------- */
 @media (max-aspect-ratio: 1/1), (max-width: 720px) {
@@ -157,10 +139,6 @@ kbd {
   }
   .menu__actions { max-width: none; }
   .logo__big { font-size: 84px; }
-  .plate { min-width: 0; font-size: 13px; padding: 8px 10px; }
-  .vs { font-size: 22px; }
-  .hud__top { top: 70px; width: calc(100% - 24px); justify-content: center; }
-  .hud__back { top: 12px; left: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

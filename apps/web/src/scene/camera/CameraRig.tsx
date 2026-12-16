@@ -2,16 +2,18 @@ import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { useGameStore } from '../../state/gameStore'
-import { ARENA_SHOTS, MENU_ORBIT } from './shots'
+import { useMatchView } from '../../game/matchView'
+import { CREATOR_SHOT, FOCUS_FRAMING, MATCH_FRAMING, MENU_ORBIT } from './shots'
+import { getCameraFocus, getCameraShake, updateCameraFx } from './cameraFx'
 
 const tmpPos = new Vector3()
 const tmpTarget = new Vector3()
 
 /**
- * Cinematic camera director.
- * - Menu: a slow, low-angle orbit, with the frame shifted (right on landscape, up on portrait) so the menu never covers the fighters.
- * - Arena: named shots ('wide', 'p1', 'p2'); the camera dollies between them with exponential damping.
- * - A subtle hand-held drift on top keeps the frame alive.
+ * Cinematic camera director (owned by integration).
+ * - menu / lobby: slow low-angle orbit, frame shifted so UI panels never cover the fighters
+ * - creator: framed on the preview character
+ * - match: tracks the fighters' midpoint; cameraFx can request a close-up (focus) and add shake
  */
 export function CameraRig() {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
@@ -19,30 +21,58 @@ export function CameraRig() {
   const lookAt = useRef(new Vector3(...MENU_ORBIT.target))
   const shift = useRef({ x: 0, y: 0 })
   const initialised = useRef(false)
+  const lastShake = useRef({ x: 0, y: 0, z: 0 })
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
     const t = clock.elapsedTime
-    const { phase, cameraShot } = useGameStore.getState()
+    const { phase } = useGameStore.getState()
+    const match = useMatchView.getState().state
+    updateCameraFx(dt)
+    // Remove last frame's shake so damping works on the clean pose.
+    camera.position.x -= lastShake.current.x
+    camera.position.y -= lastShake.current.y
+    camera.position.z -= lastShake.current.z
 
     const portrait = size.width < size.height
     let fov: number
     let shiftX = 0
     let shiftY = 0
-    if (phase === 'menu') {
+    let k = 2.2
+
+    if (phase === 'creator') {
+      tmpPos.set(...CREATOR_SHOT.position)
+      tmpTarget.set(...CREATOR_SHOT.target)
+      fov = CREATOR_SHOT.fov
+      if (portrait) shiftY = 0.22
+      else shiftX = 0.2
+    } else if (phase === 'match' && match) {
+      const [a, b] = match.fighters
+      const focus = getCameraFocus()
+      if (focus !== null) {
+        const f = match.fighters[focus]
+        tmpPos.set(f.x + f.facing * FOCUS_FRAMING.side, FOCUS_FRAMING.height, FOCUS_FRAMING.depth)
+        tmpTarget.set(f.x, FOCUS_FRAMING.targetY, 0)
+        fov = FOCUS_FRAMING.fov
+        k = 3
+      } else {
+        const mid = (a.x + b.x) / 2
+        const sep = Math.abs(b.x - a.x)
+        tmpPos.set(mid * 0.85, MATCH_FRAMING.height, MATCH_FRAMING.baseDistance + sep * MATCH_FRAMING.distancePerSeparation)
+        tmpTarget.set(mid, MATCH_FRAMING.targetY, 0)
+        fov = MATCH_FRAMING.fov
+      }
+    } else {
+      // menu, lobby, or match before the first state arrives
       const a = Math.sin(t * MENU_ORBIT.speed * Math.PI) * MENU_ORBIT.sweep
       tmpPos.set(Math.sin(a) * MENU_ORBIT.radius, MENU_ORBIT.height, Math.cos(a) * MENU_ORBIT.radius)
       tmpTarget.set(...MENU_ORBIT.target)
       fov = MENU_ORBIT.fov
-      // Landscape: push the fighters into the right ~60% of the screen (menu sits left).
-      // Portrait: push them up, above the bottom-docked menu.
-      if (portrait) shiftY = 0.2
-      else shiftX = 0.17
-    } else {
-      const shot = ARENA_SHOTS[cameraShot]
-      tmpPos.set(...shot.position)
-      tmpTarget.set(...shot.target)
-      fov = shot.fov
+      k = 1.2
+      if (phase !== 'match') {
+        if (portrait) shiftY = 0.2
+        else shiftX = 0.17
+      }
     }
 
     // Hand-held drift.
@@ -56,14 +86,23 @@ export function CameraRig() {
       initialised.current = true
     }
 
-    const k = phase === 'menu' ? 1.2 : 2.2
     camera.position.x = MathUtils.damp(camera.position.x, tmpPos.x, k, dt)
     camera.position.y = MathUtils.damp(camera.position.y, tmpPos.y, k, dt)
     camera.position.z = MathUtils.damp(camera.position.z, tmpPos.z, k, dt)
     lookAt.current.x = MathUtils.damp(lookAt.current.x, tmpTarget.x, k * 1.3, dt)
     lookAt.current.y = MathUtils.damp(lookAt.current.y, tmpTarget.y, k * 1.3, dt)
     lookAt.current.z = MathUtils.damp(lookAt.current.z, tmpTarget.z, k * 1.3, dt)
+
+    // Shake rides on top of the damped pose; last frame's offset is removed first (see top of frame).
+    const shake = getCameraShake()
+    camera.position.x += shake.x
+    camera.position.y += shake.y
+    camera.position.z += shake.z
+    lastShake.current.x = shake.x
+    lastShake.current.y = shake.y
+    lastShake.current.z = shake.z
     camera.lookAt(lookAt.current)
+    camera.rotation.z += shake.roll
 
     // Narrow screens: widen the vertical FOV so both fighters stay in frame horizontally.
     const aspect = size.width / size.height
@@ -74,11 +113,9 @@ export function CameraRig() {
     const newFov = MathUtils.damp(camera.fov, fov, k, dt)
     shift.current.x = MathUtils.damp(shift.current.x, shiftX, 2, dt)
     shift.current.y = MathUtils.damp(shift.current.y, shiftY, 2, dt)
-    // Off-centre framing via a view offset: renders the frame shifted without moving the camera.
     const fovChanged = Math.abs(newFov - camera.fov) > 1e-4
     camera.fov = newFov
     if (Math.abs(shift.current.x) > 1e-4 || Math.abs(shift.current.y) > 1e-4) {
-      // setViewOffset also refreshes the projection matrix.
       camera.setViewOffset(size.width, size.height, -shift.current.x * size.width, shift.current.y * size.height, size.width, size.height)
     } else if (camera.view?.enabled) {
       camera.clearViewOffset()

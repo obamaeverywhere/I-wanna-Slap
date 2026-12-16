@@ -1,0 +1,14 @@
+{
+  "name": "@slap/shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Types, protocol and the deterministic combat simulation shared by client and server.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}

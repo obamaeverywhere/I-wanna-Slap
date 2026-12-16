@@ -1,60 +1,31 @@
 /**
- * Character contract shared by every character implementation.
- *
- * Milestone 1 renders these with procedural geometry (ProceduralCharacter).
- * Later, rigged GLB characters (manual creator or photo pipeline) will accept
- * the same props, so the arena, camera and combat code never need to know
- * which implementation is on screen.
+ * Character contract. Appearance types live in @slap/shared (the server validates them too);
+ * this file adds renderer-only props.
  */
+import type { CharacterAppearance, FighterIndex } from '@slap/shared'
 
-export type FaceShape = 'round' | 'oval' | 'square'
-export type HairStyle = 'spiky' | 'mohawk' | 'bun' | 'bob' | 'bald'
-export type Accessory = 'headband' | 'mustache' | 'hoopEarrings'
-export type Handedness = 'left' | 'right'
+export type {
+  Accessory,
+  BodyProportions,
+  CharacterAppearance,
+  FaceShape,
+  HairStyle,
+  Handedness,
+} from '@slap/shared'
 
 /** Facial expression presets. Maps 1:1 to future GLB blend-shape sets. */
-export type Expression = 'neutral' | 'smug' | 'angry' | 'shocked'
-
-/** Animation states. Only 'idle' exists in Milestone 1; combat states come later. */
-export type CharacterAnimation = 'idle'
-
-export interface BodyProportions {
-  /** Overall scale multiplier, roughly 0.9–1.1. */
-  height: number
-  /** Head size multiplier, roughly 0.9–1.2. */
-  headSize: number
-  /** Torso/hip width multiplier, roughly 0.85–1.25. */
-  bodyWidth: number
-  /** Arm length multiplier, roughly 0.9–1.15. */
-  armLength: number
-}
-
-export interface CharacterAppearance {
-  id: string
-  displayName: string
-  faceShape: FaceShape
-  skinTone: string
-  hairStyle: HairStyle
-  hairColor: string
-  eyeColor: string
-  topColor: string
-  bottomColor: string
-  shoeColor: string
-  /** Trim colour: wristbands, shoe soles, headband. */
-  accentColor: string
-  accessories: Accessory[]
-  proportions: BodyProportions
-  /** The slapping hand. */
-  handedness: Handedness
-}
+export type Expression = 'neutral' | 'smug' | 'angry' | 'shocked' | 'hurt' | 'happy'
 
 export interface CharacterProps {
   appearance: CharacterAppearance
+  /** Rest position (used when no match is running, e.g. menu showcase or creator preview). */
   position: [number, number, number]
-  /** Yaw in radians. 0 faces +Z. */
+  /** Rest yaw in radians. 0 faces +Z. */
   facing: number
-  animation?: CharacterAnimation
+  /** Resting expression; the animator may override it (e.g. hurt on hit). */
   expression?: Expression
   /** Time offset so two characters never animate in lockstep. */
   phaseOffset?: number
+  /** When set and a match is running, position/action come from the match view for this fighter. */
+  fighterIndex?: FighterIndex
 }
