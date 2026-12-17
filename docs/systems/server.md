@@ -151,15 +151,7 @@ Then run `fly secrets set CLIENT_ORIGINS=... TRUST_PROXY=1`. Keep `min_machines_
 ### Pointing the client at the server
 The web client reads `VITE_SERVER_URL` at **build time**. Without it, a production build shows online play as unavailable.
 - **Local production preview:** run `VITE_SERVER_URL=https://<your-server> npm run build`.
-- **GitHub Pages:** the `.github/workflows/deploy-pages.yml` build runs `npm run build`. To wire the URL in:
-  1. In the GitHub repo, go to Settings → Secrets and variables → Actions → **Variables**. Add `VITE_SERVER_URL` with a value like `https://i-wanna-slap.onrender.com`. The URL is not secret, so a variable is fine; a secret also works.
-  2. Expose it to the build step in the workflow:
-     ```yaml
-     - run: npm run build
-       env:
-         VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
-     ```
-  3. Re-run the Pages workflow.
+- **GitHub Pages:** the build step in `.github/workflows/deploy-pages.yml` passes the `VITE_SERVER_URL` Actions variable (currently `https://i-wanna-slap.onrender.com`). To change servers, edit it under Settings → Secrets and variables → Actions → **Variables**, then re-run the Pages workflow. The URL is not secret.
 - **The server allowlist:** make sure the Pages origin is in the server's `CLIENT_ORIGINS`. That is `https://obamaeverywhere.github.io`, with no repo path, because an Origin never includes a path.
 
 ## Limitations

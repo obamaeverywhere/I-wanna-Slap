@@ -73,7 +73,7 @@ Built by seven parallel workstreams against shared contracts, then integrated an
   - Dev hooks are absent from the production bundle.
 
 ### Not done or not verified
-- ⬜ **Hosting the game server.** It needs your Render, Railway or Fly account; see `docs/systems/server.md`. Until then the live site is practice-only.
+- ✅ **Hosting the game server.** It runs on Render's free plan at `https://i-wanna-slap.onrender.com`, and the Pages build reads that address from the `VITE_SERVER_URL` Actions variable. The free server sleeps after about 15 idle minutes and takes up to a minute to wake.
 - ⬜ **Real devices.** Touch, performance and audio have not been listened to or felt by a human.
 - ⬜ **Rigged GLB characters and the photo-to-3D pipeline.** These need human 3D work; the pipeline is documented in `docs/systems/photo-pipeline.md`.
 - ⬜ **PostgreSQL persistence.** Characters are saved in the browser only.
