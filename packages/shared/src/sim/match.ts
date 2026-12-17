@@ -2,24 +2,24 @@
  * Deterministic combat simulation. See types.ts for the contract and rules.ts for slap timing.
  *
  * Order of one 'fighting' tick (not in hitstop):
- *   1. blockHeld <- input.block
+ *   1. blockHeld <- input.block; free fighters turn to face each other
  *   2. advance every fighter's action (actionTick++, finished actions transition; whiffs are
  *      reported when a slap leaves its active window without connecting)
- *   3. free fighters (idle/block) start new actions from their input. Priority: dodge > slap >
- *      taunt > block. Because this runs after step 2, an action ending this tick can be followed
+ *   3. free fighters (idle/block) start new actions from their input. Priority: dodge > jump >
+ *      slap > taunt > block. A jumping fighter may start one slap. Because this runs after step 2, an action ending this tick can be followed
  *      by a buffered press on the very same tick.
  *   4. hit resolution for slaps in their active window, computed from a snapshot so both fighters
  *      are treated symmetrically (simultaneous slaps trade)
- *   5. movement (knockback slide, walk back to the mark, arena clamp, separation)
+ *   5. movement (jump arc, knockback slide or held walk, arena clamp, separation)
  *   6. KO check, then the round clock (KO wins over a time-out on the same tick)
  *
  * The state passed in is never mutated: stepMatch works on a fresh copy.
  */
 import { ARENA_HALF_WIDTH, COUNTDOWN_SECONDS, MAX_HP, ROUND_OVER_SECONDS, ROUND_TIME_SECONDS, ROUNDS_TO_WIN, START_X, TICK_RATE } from '../constants'
 import { nextRandom } from './rng'
-import { isCounterable, isFree, isInvulnerable, isSlapActive, overextendTicks } from './rules'
-import { BLOCK, COUNTER, DAMAGE_VARIANCE, DODGE, MATCH_RULES, MOVEMENT, REACH, SEPARATION, SLAP, SLIDE_STOP_SPEED, TAUNT } from './tuning'
-import type { FighterAction, FighterIndex, FighterInput, FighterState, MatchConfig, MatchState, SimEvent, SlapPower, StepResult } from './types'
+import { canReach, isAirborne, isCounterable, isFree, isInvulnerable, isSlapActive, overextendTicks } from './rules'
+import { BLOCK, COUNTER, DAMAGE_VARIANCE, DODGE, JUMP, MATCH_RULES, MOVEMENT, SEPARATION, SLAP, SLIDE_STOP_SPEED, TAUNT } from './tuning'
+import type { FighterAction, FighterIndex, FighterInput, FighterState, MatchConfig, MatchState, MoveDir, SimEvent, SlapPower, StepResult } from './types'
 
 const COUNTDOWN_TICKS = COUNTDOWN_SECONDS * TICK_RATE
 const ROUND_OVER_TICKS = ROUND_OVER_SECONDS * TICK_RATE
@@ -36,8 +36,11 @@ function freshFighter(index: FighterIndex, roundsWon: number): FighterState {
     slapPower: 'quick',
     x: startX(index),
     vx: 0,
+    y: 0,
+    vy: 0,
     facing: index === 0 ? 1 : -1,
     roundsWon,
+    move: 0,
     blockHeld: false,
   }
 }
@@ -80,7 +83,7 @@ export function stepMatch(state: MatchState, inputs: readonly [FighterInput, Fig
       stepRoundOver(s, events)
       break
     case 'matchOver':
-      stepAmbient(s)
+      stepAmbient(s, events)
       break
   }
   return { state: s, events }
@@ -116,13 +119,14 @@ function stepFighting(s: MatchState, inputs: readonly [FighterInput, FighterInpu
   const [f0, f1] = s.fighters
   f0.blockHeld = inputs[0].block
   f1.blockHeld = inputs[1].block
+  faceOpponent(s)
 
   advanceAction(s, 0, events)
   advanceAction(s, 1, events)
   applyInput(s, 0, inputs[0], events)
   applyInput(s, 1, inputs[1], events)
   resolveHits(s, events)
-  moveFighters(s)
+  moveFighters(s, [inputs[0].move, inputs[1].move], events)
 
   const ko0 = f0.hp <= 0
   const ko1 = f1.hp <= 0
@@ -150,6 +154,7 @@ function endRound(s: MatchState, winner: FighterIndex | null, reason: 'ko' | 'ti
   for (const i of [0, 1] as const) {
     const f = s.fighters[i]
     f.blockHeld = false
+    f.move = 0
     if (i === winner) {
       f.roundsWon++
       setAction(f, 'victory')
@@ -162,7 +167,7 @@ function endRound(s: MatchState, winner: FighterIndex | null, reason: 'ko' | 'ti
 
 /** Round-over: fighters keep animating/sliding (the KO fall), then next round or match end. */
 function stepRoundOver(s: MatchState, events: SimEvent[]): void {
-  stepAmbient(s)
+  stepAmbient(s, events)
   if (s.phaseTick < ROUND_OVER_TICKS) return
 
   const [f0, f1] = s.fighters
@@ -199,13 +204,13 @@ function stepRoundOver(s: MatchState, events: SimEvent[]): void {
 }
 
 /** Non-fighting phases after a round: animations and slides continue, hitstop still drains. */
-function stepAmbient(s: MatchState): void {
+function stepAmbient(s: MatchState, events: SimEvent[]): void {
   if (s.hitstopTicks > 0) {
     s.hitstopTicks--
     return
   }
   for (const f of s.fighters) f.actionTick++
-  moveFighters(s)
+  moveFighters(s, [0, 0], events)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -228,11 +233,12 @@ function advanceAction(s: MatchState, i: FighterIndex, events: SimEvent[]): void
       }
       if (f.actionTick >= slap.active + overextendTicks(f.slapPower)) setAction(f, 'recover')
       break
+    // Neither ends in mid-air: one slap per jump, and a fighter slapped out of the air falls first.
     case 'recover':
-      if (f.actionTick >= slap.recover) setAction(f, 'idle')
+      if (f.actionTick >= slap.recover && !isAirborne(f)) setAction(f, 'idle')
       break
     case 'hitstun':
-      if (f.actionTick >= slap.hitstun) setAction(f, 'idle')
+      if (f.actionTick >= slap.hitstun && !isAirborne(f)) setAction(f, 'idle')
       break
     case 'blockstun':
       if (f.actionTick >= BLOCK.blockstun) setAction(f, 'idle')
@@ -248,11 +254,26 @@ function advanceAction(s: MatchState, i: FighterIndex, events: SimEvent[]): void
   }
 }
 
+/** Free fighters on the ground turn toward the opponent (after a jump-over, sides are swapped). */
+function faceOpponent(s: MatchState): void {
+  for (const i of [0, 1] as const) {
+    const f = s.fighters[i]
+    const dx = s.fighters[other(i)].x - f.x
+    if (dx !== 0 && isFree(f.action)) f.facing = dx > 0 ? 1 : -1
+  }
+}
+
 function applyInput(s: MatchState, i: FighterIndex, input: FighterInput, events: SimEvent[]): void {
   const f = s.fighters[i]
-  if (!isFree(f.action)) return
-  if (input.dodge) {
+  const jumping = f.action === 'jump'
+  if (!isFree(f.action) && !(jumping && input.slap)) return
+  if (!jumping && input.dodge) {
     setAction(f, 'dodge')
+  } else if (!jumping && input.jump) {
+    setAction(f, 'jump')
+    f.vy = JUMP.takeoffSpeed
+    f.vx = input.move * JUMP.driftSpeed
+    events.push({ type: 'jump', fighter: i })
   } else if (input.slap === 'quick' || input.slap === 'heavy') {
     setAction(f, 'windup')
     f.slapPower = input.slap
@@ -274,7 +295,7 @@ type Outcome =
 /** Decides what an active slap does to the defender this tick, or null if nothing happens yet. */
 function checkSlap(a: FighterState, d: FighterState, attacker: FighterIndex): Outcome | null {
   if (!isSlapActive(a)) return null
-  if (Math.abs(a.x - d.x) > REACH) return null // may still connect on a later active tick
+  if (!canReach(a, d)) return null // may still connect on a later active tick
   if (d.action === 'ko' || d.action === 'victory') return null
   if (isInvulnerable(d)) return null // reported as 'dodged' when the active window ends
   const towardAttacker = a.x > d.x ? 1 : -1
@@ -299,7 +320,11 @@ function resolveHits(s: MatchState, events: SimEvent[]): void {
     if (o) outcomes.push(o)
   }
   // Attackers first: a slap connects at most once, the attacker leaves 'slap' immediately.
-  for (const o of outcomes) setAction(s.fighters[o.attacker], 'recover')
+  for (const o of outcomes) {
+    const a = s.fighters[o.attacker]
+    setAction(a, 'recover')
+    if (isAirborne(a)) a.vx *= JUMP.hitDriftRatio
+  }
   // Then the defenders (so in a trade the hitstun is not overwritten by the recover above).
   for (const o of outcomes) {
     const ai = o.attacker
@@ -309,7 +334,7 @@ function resolveHits(s: MatchState, events: SimEvent[]): void {
     // Power comes from the snapshot outcome: in a mixed trade the live slapPower of a fighter may
     // already have been overwritten by the hitstun bookkeeping below.
     const slap = SLAP[o.power]
-    const away = d.x === a.x ? (di === 0 ? -1 : 1) : Math.sign(d.x - a.x)
+    const away = d.x === a.x ? a.facing : Math.sign(d.x - a.x)
     if (o.kind === 'blocked') {
       const chip = Math.max(1, Math.round(rollDamage(s, slap.damage) * BLOCK.chipRatio))
       d.hp = Math.max(0, d.hp - chip)
@@ -323,38 +348,83 @@ function resolveHits(s: MatchState, events: SimEvent[]): void {
       d.slapPower = o.power // hitstun length follows the power of the slap received
       d.blockHeld = false
       d.vx = away * slap.knockback
+      if (isAirborne(d)) d.vy = JUMP.hitPop
       s.hitstopTicks = Math.max(s.hitstopTicks, slap.hitstop + (o.counter ? COUNTER.extraHitstop : 0))
       events.push({ type: 'hit', attacker: ai, defender: di, damage, power: o.power, counter: o.counter, hp: d.hp })
     }
   }
 }
 
-function moveFighters(s: MatchState): void {
-  const limit = ARENA_HALF_WIDTH
+function moveFighters(s: MatchState, walk: readonly [MoveDir, MoveDir], events: SimEvent[]): void {
+  const [f0, f1] = s.fighters
+  // Walking stops at body contact instead of shoving the opponent across the stage.
+  const room = bodiesLevel(f0, f1) ? Math.max(0, Math.abs(f1.x - f0.x) - SEPARATION.min) : Infinity
   for (const i of [0, 1] as const) {
     const f = s.fighters[i]
-    if (f.vx !== 0) {
+    f.move = 0
+    if (isAirborne(f)) {
+      f.x += f.vx
+      f.y += f.vy
+      f.vy -= JUMP.gravity
+      if (f.y <= 0) land(s, i, events)
+    } else if (f.vx !== 0) {
       f.x += f.vx
       f.vx *= MOVEMENT.friction
       if (Math.abs(f.vx) < SLIDE_STOP_SPEED) f.vx = 0
-    } else if (f.action === 'idle' || f.action === 'block') {
-      // Walk back to the mark (also while guarding, so a turtling fighter is not pushed out of reach forever).
-      const delta = startX(i) - f.x
-      f.x += Math.sign(delta) * Math.min(Math.abs(delta), MOVEMENT.returnSpeed)
+    } else if (f.action === 'idle' && walk[i] !== 0) {
+      const forward = walk[i] === f.facing
+      const step = forward ? Math.min(MOVEMENT.forwardSpeed, room) : MOVEMENT.backSpeed
+      const atEdge = !forward && f.x * walk[i] >= ARENA_HALF_WIDTH
+      if (step > 1e-6 && !atEdge) {
+        f.x += walk[i] * step
+        f.move = walk[i]
+      }
     }
-    if (f.x > limit || f.x < -limit) {
-      f.x = Math.max(-limit, Math.min(limit, f.x))
-      f.vx = 0 // hit the stage edge
+    if (Math.abs(f.x) > ARENA_HALF_WIDTH) {
+      f.x = clampToArena(f.x)
+      // Cornered: the rest of the slide pushes the attacker back instead, so the edge is no slap trap.
+      const o = s.fighters[other(i)]
+      if (!isAirborne(f) && !isAirborne(o) && Math.abs(f.vx) > Math.abs(o.vx)) o.vx = -f.vx
+      f.vx = 0
     }
   }
-  // Player 0 always stays left of player 1 by at least SEPARATION.min.
-  const [f0, f1] = s.fighters
-  if (f1.x - f0.x < SEPARATION.min) {
-    const half = SEPARATION.min / 2
-    const center = Math.max(-limit + half, Math.min(limit - half, (f0.x + f1.x) / 2))
-    f0.x = center - half
-    f1.x = center + half
-    f0.vx = Math.min(f0.vx, 0)
-    f1.vx = Math.max(f1.vx, 0)
+  separate(f0, f1)
+}
+
+const clampToArena = (x: number) => Math.max(-ARENA_HALF_WIDTH, Math.min(ARENA_HALF_WIDTH, x))
+const bodiesLevel = (a: FighterState, b: FighterState) => Math.abs(a.y - b.y) < SEPARATION.bodyHeight
+
+function land(s: MatchState, i: FighterIndex, events: SimEvent[]): void {
+  const f = s.fighters[i]
+  f.y = 0
+  f.vy = 0
+  events.push({ type: 'land', fighter: i })
+  if (f.action === 'hitstun' || f.action === 'ko') return // keeps sliding
+  f.vx = 0
+  if (f.action === 'jump') setAction(f, 'idle')
+  else {
+    // Landing cuts an unfinished slap short, and always costs a full recover after an air slap:
+    // otherwise a jumper could leap away again before anyone who blocked could answer.
+    if (isSlapActive(f)) events.push({ type: 'whiff', attacker: i })
+    setAction(f, 'recover')
   }
+}
+
+/** Pushes overlapping bodies apart toward the side each is already on. */
+function separate(f0: FighterState, f1: FighterState): void {
+  const dx = f1.x - f0.x
+  const overlap = SEPARATION.min - Math.abs(dx)
+  if (overlap <= 0 || !bodiesLevel(f0, f1)) return
+  const dir = dx === 0 ? f0.facing : Math.sign(dx)
+  const push = Math.min(overlap, SEPARATION.maxPush)
+  // A jumper slides off a standing fighter; otherwise both give way equally.
+  const air0 = isAirborne(f0)
+  const share0 = air0 === isAirborne(f1) ? 0.5 : air0 ? 1 : 0
+  const x0 = f0.x - dir * push * share0
+  const x1 = f1.x + dir * push * (1 - share0)
+  // Whatever the stage edge takes away from one is given to the other.
+  f0.x = clampToArena(x0 + (clampToArena(x1) - x1))
+  f1.x = clampToArena(x1 + (clampToArena(x0) - x0))
+  if (!air0 && f0.vx * dir > 0) f0.vx = 0
+  if (!isAirborne(f1) && f1.vx * dir < 0) f1.vx = 0
 }

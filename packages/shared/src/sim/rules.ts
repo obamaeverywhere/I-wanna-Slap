@@ -13,7 +13,7 @@
  *  - During 'hitstun' the defender's `slapPower` holds the power of the slap that hit it (it decides
  *    the hitstun length).
  */
-import { BLOCK, DODGE, SLAP, TAUNT } from './tuning'
+import { BLOCK, DODGE, REACH, REACH_Y, SLAP, TAUNT } from './tuning'
 import type { FighterAction, FighterState, SlapPower } from './types'
 
 /** Extra ticks a whiffed slap stays in 'slap' after its active window. */
@@ -52,6 +52,20 @@ export function actionDuration(f: Pick<FighterState, 'action' | 'actionTick' | '
 /** Free fighters accept new commands (slap/dodge/taunt/block). */
 export function isFree(action: FighterAction): boolean {
   return action === 'idle' || action === 'block'
+}
+
+export function isAirborne(f: Pick<FighterState, 'y' | 'vy'>): boolean {
+  return f.y > 0 || f.vy > 0
+}
+
+/** How far behind its back a slap still catches a target (bodies passing each other in the air). */
+const BEHIND_TOLERANCE = 0.3
+
+/** Whether a slap by `a` would touch `d` where they stand now. Also drives the on-screen range marker. */
+export function canReach(a: Pick<FighterState, 'x' | 'y' | 'facing'>, d: Pick<FighterState, 'x' | 'y'>): boolean {
+  const ahead = (d.x - a.x) * a.facing
+  const up = d.y - a.y
+  return ahead <= REACH && ahead >= -BEHIND_TOLERANCE && up <= REACH_Y.above && -up <= REACH_Y.below
 }
 
 /** Dodge invulnerability window (inclusive). */

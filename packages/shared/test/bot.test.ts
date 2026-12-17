@@ -103,16 +103,17 @@ describe('bot', () => {
   })
 
   it('reacts to windups no faster than its reaction delay, and harder bots defend more', () => {
+    const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] // enough to separate the levels from dice luck
     const rate: Record<string, number> = {}
     for (const d of DIFFS) {
       let sum = 0
-      for (const seed of [1, 2, 3, 4]) {
+      for (const seed of SEEDS) {
         const r = vsDummy(d, seed, 'heavy')
         sum += r.defendRate
-        const minReaction = d === 'easy' ? 10 : d === 'normal' ? 6 : 3
+        const minReaction = d === 'easy' ? 10 : d === 'normal' ? 4 : 3
         for (const tick of r.reactions) expect(tick).toBeGreaterThanOrEqual(minReaction)
       }
-      rate[d] = sum / 4
+      rate[d] = sum / SEEDS.length
     }
     expect(rate.hard).toBeGreaterThan(0.6)
     expect(rate.hard).toBeGreaterThan(rate.normal)

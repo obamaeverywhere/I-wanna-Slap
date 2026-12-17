@@ -87,6 +87,9 @@ export class VfxEngine {
       case 'whiff':
         this.whiff(e.attacker)
         break
+      case 'land':
+        this.landing(e.fighter)
+        break
       case 'ko':
         this.ko(e.loser)
         break
@@ -410,11 +413,33 @@ export class VfxEngine {
     }
   }
 
+  /** Ring of dust at the feet on touchdown. */
+  private landing(i: FighterIndex): void {
+    const x = this.anchors.fighterX(i)
+    const s = this.spec
+    const count = this.n(9)
+    for (let n = 0; n < count; n++) {
+      const a = (n / count) * Math.PI * 2
+      resetSpec(s)
+      s.x = x + Math.cos(a) * 0.2; s.y = 0.06; s.z = Math.sin(a) * 0.2
+      s.vx = Math.cos(a) * rnd(1, 1.7); s.vy = rnd(0.2, 0.5); s.vz = Math.sin(a) * rnd(0.6, 1.2)
+      s.drag = 3.5
+      s.shape = Shape.PUFF
+      s.life = rnd(0.3, 0.5)
+      s.size0 = 0.1; s.size1 = rnd(0.28, 0.4)
+      s.rot = rnd(0, 6.28)
+      s.alpha = 0.5
+      s.fadeIn = 0.05
+      s.color.copy(C.dust)
+      this.particles.emit(s)
+    }
+  }
+
   /** Dust kicked up at the feet while sliding from knockback. */
   private dust(i: FighterIndex, state: MatchState, vdt: number): void {
     const f = state.fighters[i]
     const speed = Math.abs(f.vx) // units per tick
-    if (speed < 0.022 || f.action === 'ko') {
+    if (speed < 0.022 || f.action === 'ko' || f.y > 0) {
       this.dustAcc[i] = 0
       return
     }

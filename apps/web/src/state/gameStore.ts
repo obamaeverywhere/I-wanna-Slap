@@ -64,7 +64,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
   goToMenu: () => {
     const p = get().playerAppearance
-    set({ phase: 'menu', matchMode: null, fighters: [p, get().fighters[1].id === p.id ? pickOpponent(p) : get().fighters[1]] })
+    set({ phase: 'menu', matchMode: null, fighters: [p, pickOpponent(p)] })
   },
   openCreator: () => set({ phase: 'creator', matchMode: null }),
   openLobby: () => {

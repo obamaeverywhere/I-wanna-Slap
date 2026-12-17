@@ -1,12 +1,12 @@
 /**
  * Keyboard gameplay input. Mounted by the match HUD (practice and online).
  * Ignores key repeat and modifier combos, prevents page scroll / focused-button activation for bound keys,
- * and releases block whenever focus is lost or the game pauses.
+ * and releases held keys whenever focus is lost or the game pauses.
  */
 import { useEffect } from 'react'
 import { useMatchView } from '../matchView'
 import { useMatchUi, togglePaused } from '../../ui/match/matchActions'
-import { PAUSE_CODES, actionForCode, pressAction, releaseAllBlocks, setBlockSource } from './bindings'
+import { PAUSE_CODES, actionForCode, isHoldAction, pressAction, releaseAllHolds, setHold, startHoldResync } from './bindings'
 
 function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false
@@ -31,24 +31,25 @@ export function useKeyboardInput() {
       // Enter / click still work there.
       if (useMatchUi.getState().paused) return
       e.preventDefault()
-      if (e.repeat) return
-      if (action === 'block') setBlockSource(`key:${e.code}`, true)
-      else pressAction(action)
+      // Auto-repeat re-registers a key that was held through a pause; setHold ignores it otherwise.
+      if (isHoldAction(action)) setHold(`key:${e.code}`, action)
+      else if (!e.repeat) pressAction(action)
     }
     const onKeyUp = (e: KeyboardEvent) => {
       const action = actionForCode(e.code)
       if (!action) return
       if (!useMatchUi.getState().paused) e.preventDefault()
-      if (action === 'block') setBlockSource(`key:${e.code}`, false)
+      if (isHoldAction(action)) setHold(`key:${e.code}`, null)
     }
-    const onBlur = () => releaseAllBlocks()
+    const onBlur = () => releaseAllHolds()
     const onVisibility = () => {
-      if (document.hidden) releaseAllBlocks()
+      if (document.hidden) releaseAllHolds()
     }
     const unsubPause = useMatchUi.subscribe((s, prev) => {
-      if (s.paused && !prev.paused) releaseAllBlocks()
+      if (s.paused && !prev.paused) releaseAllHolds()
     })
 
+    const stopResync = startHoldResync()
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
@@ -59,7 +60,8 @@ export function useKeyboardInput() {
       window.removeEventListener('blur', onBlur)
       document.removeEventListener('visibilitychange', onVisibility)
       unsubPause()
-      releaseAllBlocks()
+      stopResync()
+      releaseAllHolds()
     }
   }, [])
 }

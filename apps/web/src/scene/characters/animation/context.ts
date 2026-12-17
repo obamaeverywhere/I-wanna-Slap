@@ -19,6 +19,12 @@ export interface PoseCtx {
   /** Sim facing (+1 = fighter 0 on the left). Used to turn faces toward the camera. */
   facing: 1 | -1
   power: SlapPower
+  /** Distance to the opponent in character-local units (held from the moment a slap connects). */
+  gap: number
+  /** Feet height (world units) and velocity (units per tick). */
+  y: number
+  vx: number
+  vy: number
   /** Action active before the current one, and how far into it we were. */
   prevAction: AnimAction
   prevAt: number
@@ -45,6 +51,10 @@ export function createPoseCtx(b: RigBones): PoseCtx {
     side: -1,
     facing: 1,
     power: 'quick',
+    gap: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
     prevAction: 'showcase',
     prevAt: 0,
     swingFrom: -1,

@@ -22,10 +22,14 @@ export type FighterAction =
   | 'dodge' //     lean-back evade with invulnerable frames
   | 'hitstun' //   got slapped
   | 'taunt' //     cosmetic; interruptible
+  | 'jump' //      airborne and free to throw one slap; direction is committed at takeoff
   | 'ko' //        knocked out (round lost)
   | 'victory' //   round/match won
 
 export type SlapPower = 'quick' | 'heavy'
+
+/** World-space walk direction: -1 = -X (screen left), +1 = +X (screen right). Same for both players. */
+export type MoveDir = -1 | 0 | 1
 
 export interface FighterState {
   hp: number
@@ -36,11 +40,16 @@ export interface FighterState {
   slapPower: SlapPower
   /** World X position (player 0 starts at -START_X). */
   x: number
-  /** Horizontal velocity in world units per tick (knockback slide). */
+  /** Horizontal velocity in world units per tick (knockback slide, or jump drift). */
   vx: number
-  /** +1 faces +X, -1 faces -X. */
+  /** Height of the feet above the floor, and vertical velocity per tick. Both 0 on the ground. */
+  y: number
+  vy: number
+  /** +1 faces +X, -1 faces -X. Fighters turn to face each other when free, so jumping over swaps it. */
   facing: 1 | -1
   roundsWon: number
+  /** Direction the fighter is walking this tick on the world X axis (0 = standing). Only non-zero while 'idle'. */
+  move: MoveDir
   /** Whether block is currently held (from input). */
   blockHeld: boolean
 }
@@ -65,15 +74,17 @@ export interface MatchState {
   winner: FighterIndex | null
 }
 
-/** Per-tick input for one fighter. slap/dodge/taunt are one-shot presses; block is held. */
+/** Per-tick input for one fighter. slap/dodge/jump/taunt are one-shot presses; block and move are held. */
 export interface FighterInput {
   slap: SlapPower | null
   dodge: boolean
+  jump: boolean
   block: boolean
   taunt: boolean
+  move: MoveDir
 }
 
-export const NEUTRAL_INPUT: Readonly<FighterInput> = Object.freeze({ slap: null, dodge: false, block: false, taunt: false })
+export const NEUTRAL_INPUT: Readonly<FighterInput> = Object.freeze({ slap: null, dodge: false, jump: false, block: false, taunt: false, move: 0 })
 
 /** Events emitted by stepMatch for presentation (VFX, audio, camera, HUD). Never used to decide outcomes. */
 export type SimEvent =
@@ -85,6 +96,8 @@ export type SimEvent =
   | { type: 'dodged'; attacker: FighterIndex; defender: FighterIndex }
   | { type: 'whiff'; attacker: FighterIndex }
   | { type: 'taunt'; fighter: FighterIndex }
+  | { type: 'jump'; fighter: FighterIndex }
+  | { type: 'land'; fighter: FighterIndex }
   | { type: 'ko'; winner: FighterIndex; loser: FighterIndex }
   | { type: 'roundEnd'; round: number; winner: FighterIndex | null; reason: 'ko' | 'time' }
   | { type: 'matchEnd'; winner: FighterIndex }

@@ -32,6 +32,9 @@ function fakeState(o: FakeStateOptions): MatchState {
     vx: (i === 0 ? o.vx0 : o.vx1) ?? 0,
     facing: (i === 0 ? 1 : -1) as 1 | -1,
     roundsWon: 0,
+    y: 0,
+    vy: 0,
+    move: 0 as const,
     blockHeld: false,
   })
   return {

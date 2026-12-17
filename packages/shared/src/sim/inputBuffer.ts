@@ -8,7 +8,7 @@
  *   reset()      - clear everything (round start, disconnect)
  *
  * Buffering rules:
- *  - block is a held state: the latest block intent wins and is reported every tick.
+ *  - block and move are held states: the latest intent wins and is reported every tick.
  *  - slap/dodge/taunt are presses. A press is reported by take() for INPUT.pressBufferTicks
  *    consecutive ticks (input leniency): the sim ignores presses while the fighter is busy, so a
  *    slap pressed during the last frames of a recover still comes out as soon as the fighter is
@@ -19,7 +19,7 @@
  */
 import type { Intent } from '../protocol'
 import { INPUT } from './tuning'
-import type { FighterInput } from './types'
+import type { FighterInput, MoveDir } from './types'
 
 export interface InputBuffer {
   push(intent: Intent): void
@@ -27,16 +27,19 @@ export interface InputBuffer {
   reset(): void
 }
 
-type Press = Exclude<Intent, { type: 'block' }>
+type Press = Exclude<Intent, { type: 'block' } | { type: 'move' }>
 
 export function createInputBuffer(): InputBuffer {
   let blockHeld = false
+  let move: MoveDir = 0
   let pending: Press | null = null
   let ticksLeft = 0
   return {
     push(intent) {
       if (intent.type === 'block') {
         blockHeld = intent.held
+      } else if (intent.type === 'move') {
+        move = intent.dir
       } else if (intent.type !== 'slap' || intent.power === 'quick' || intent.power === 'heavy') {
         // (unknown slap powers from an untrusted client are dropped)
         pending = intent
@@ -50,12 +53,15 @@ export function createInputBuffer(): InputBuffer {
       return {
         slap: p?.type === 'slap' ? p.power : null,
         dodge: p?.type === 'dodge',
+        jump: p?.type === 'jump',
         taunt: p?.type === 'taunt',
         block: blockHeld,
+        move,
       }
     },
     reset() {
       blockHeld = false
+      move = 0
       pending = null
       ticksLeft = 0
     },

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { io as ioc } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
-import { PROTOCOL_VERSION, TICK_RATE } from '@slap/shared'
+import { PROTOCOL_VERSION, REACH, TICK_RATE } from '@slap/shared'
 import type { ClientToServerEvents, EventsMessage, JoinResult, RoomState, ServerToClientEvents, SnapshotMessage } from '@slap/shared'
 import { createSlapServer } from '../server'
 import type { SlapServer, SlapServerOptions } from '../server'
@@ -158,9 +158,12 @@ describe('match over sockets', () => {
     const hitA = waitFor<SnapshotMessage>(a, 'match:snapshot', (m) => m.state.fighters[1].hp < 100)
     const hitB = waitFor<SnapshotMessage>(b, 'match:snapshot', (m) => m.state.fighters[1].hp < 100)
     const ev = waitFor<EventsMessage>(b, 'match:events', (m) => m.events.some((e) => e.type === 'hit'))
-    a.emit('match:intent', { seq: 1, intent: { type: 'slap', power: 'quick' } })
+    const near = waitFor<SnapshotMessage>(a, 'match:snapshot', (m) => m.state.fighters[1].x - m.state.fighters[0].x <= REACH)
+    a.emit('match:intent', { seq: 1, intent: { type: 'move', dir: 1 } })
+    await near
+    a.emit('match:intent', { seq: 2, intent: { type: 'slap', power: 'quick' } })
     const [ha, hb] = await Promise.all([hitA, hitB])
-    expect(ha.ackSeq).toBe(1)
+    expect(ha.ackSeq).toBe(2)
     expect(hb.ackSeq).toBe(0) // ackSeq is per receiving player
     expect(hb.state.fighters[1].hp).toBeLessThan(100)
     await ev

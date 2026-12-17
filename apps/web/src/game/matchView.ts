@@ -19,6 +19,7 @@ import {
   type Intent,
   type MatchPhase,
   type MatchState,
+  type MoveDir,
   type SimEvent,
   type SlapPower,
 } from '@slap/shared'
@@ -79,6 +80,14 @@ export function sendIntent(intent: Intent) {
 
 export interface FighterView {
   x: number
+  /** Feet height above the floor, and current velocity (units per tick; vx is knockback or jump drift). */
+  y: number
+  vx: number
+  vy: number
+  /** World-space walk direction right now (0 = standing). */
+  move: MoveDir
+  /** Distance to the opponent (world units). */
+  gap: number
   facing: 1 | -1
   action: FighterAction
   /** Seconds since the current action began (smoothed between ticks; frozen during hitstop). */
@@ -98,6 +107,11 @@ export function getFighterView(index: FighterIndex): FighterView | null {
   const sinceTick = state.hitstopTicks > 0 ? 0 : Math.min(TICK_SECONDS, (performance.now() - publishedAt) / 1000)
   return {
     x: f.x,
+    y: f.y,
+    vx: f.vx,
+    vy: f.vy,
+    move: f.move,
+    gap: Math.abs(state.fighters[index === 0 ? 1 : 0].x - f.x),
     facing: f.facing,
     action: f.action,
     actionTime: f.actionTick * TICK_SECONDS + sinceTick,

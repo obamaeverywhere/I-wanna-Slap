@@ -8,6 +8,9 @@
  *   u =  3  overextended whiff (arm wrapped round, body over-rotated)
  * Arms, torso twist, lean and hips are key tables over u, so every phase is the same arc.
  *
+ * Aim: reach in the sim is longer than the arm, so the strike steps in (see lungeFor) by exactly what is
+ * missing for the palm to meet the cheek at the current distance, and steps back out on the settle.
+ *
  * Timing (see timing.ts):
  *  - windup: u -1 -> 0 over SLAP[p].windup (heavy: bigger coil, aim arm, power tremble)
  *  - recover entered from windup = the slap CONNECTED (hit or block): a 50 ms visual swing-in to
@@ -39,8 +42,8 @@ import {
 // Slap arm: [shoulder xyz, forearm xyz, hand xyz]
 const ARM_COCK_QUICK = armPose(0, 0.6, 2.0, 0, 0, 0.9, 0.2, 0, 0.4)
 const ARM_COCK_HEAVY = armPose(0, 1.0, 2.6, 0, 0, 0.5, 0.3, 0, 0.6)
-const ARM_CONTACT = armPose(-0.75, -1.4, 1.5, 0, 0, 0.1, 0, 0, -0.25)
-const ARM_FOLLOW = armPose(0.35, -2.1, 0.95, -0.5, 0, 0.6, 0, 0, -0.45)
+const ARM_CONTACT = armPose(-0.75, -1.4, 2.1, 0, 0, 0.1, 0, 0, -0.25)
+const ARM_FOLLOW = armPose(0.35, -2.1, 1.45, -0.5, 0, 0.6, 0, 0, -0.45)
 const ARM_OVER = armPose(0.6, -2.5, 0.7, -0.8, 0, 1.0, 0, 0, -0.6)
 const SLAP_KEYS_QUICK: readonly ArmPose[] = [STANCE_SLAP_ARM, ARM_COCK_QUICK, ARM_CONTACT, ARM_FOLLOW, ARM_OVER]
 const SLAP_KEYS_HEAVY: readonly ArmPose[] = [STANCE_SLAP_ARM, ARM_COCK_HEAVY, ARM_CONTACT, ARM_FOLLOW, ARM_OVER]
@@ -65,6 +68,12 @@ const HIPZ_QUICK = [0, -0.05, 0.13, 0.14, 0.17] // weight shift back -> lunge fo
 const HIPZ_HEAVY = [0, -0.12, 0.15, 0.15, 0.18]
 const BEND_QUICK = [0, 0.1, -0.06, -0.1, -0.12] // Spine side bend (+ away from slap arm)
 const BEND_HEAVY = [0, 0.2, -0.08, -0.12, -0.14]
+
+/** Distance (local units) at which the contact pose already puts the palm on the cheek without a step. */
+export const CONTACT_DISTANCE = 1.2
+/** Longest step-in: the sim's full reach for an average-height character, plus a little for short ones. */
+const MAX_LUNGE = 0.6
+export const lungeFor = (gap: number) => Math.min(MAX_LUNGE, Math.max(-0.15, gap - CONTACT_DISTANCE))
 
 const arm = armPose(0, 0, 0, 0, 0, 0, 0, 0, 0)
 const off = armPose(0, 0, 0, 0, 0, 0, 0, 0, 0)
@@ -118,9 +127,12 @@ function poseSwing(c: PoseCtx, u: number) {
 
   // --- Legs: weight shift back on the coil, forward on the strike; the far foot steps on a whiff.
   const drop = pick(h, DROP_QUICK, DROP_HEAVY, u) * keep + 0.05 * ex.settle
-  const hipZ = pick(h, HIPZ_QUICK, HIPZ_HEAVY, u) * keep + 0.06 * ex.stumble
-  const step = 0.22 * ex.stumble
-  plantLegs(b, drop, hipZ, -side * 0.03 * twist, side === 1 ? 0 : step, side === 1 ? step : 0)
+  const lunge = lungeFor(c.gap) * smooth(u) * keep
+  const hipZ = pick(h, HIPZ_QUICK, HIPZ_HEAVY, u) * keep + 0.06 * ex.stumble + lunge
+  // The far foot steps to the target; the near foot is dragged along so the back leg never overstretches.
+  const front = 0.22 * ex.stumble + lunge * 1.35
+  const back = lunge * 0.45
+  plantLegs(b, drop + lunge * 0.12, hipZ, -side * 0.03 * twist, side === 1 ? back : front, side === 1 ? front : back)
 
   // --- Arms.
   sampleArmKeys(arm, SLAP_KEYS_QUICK, u + 1)

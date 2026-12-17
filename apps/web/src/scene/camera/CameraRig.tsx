@@ -35,6 +35,9 @@ export function CameraRig() {
     camera.position.z -= lastShake.current.z
 
     const portrait = size.width < size.height
+    const aspect = size.width / size.height
+    // Narrow screens get a wider vertical FOV (applied below) so both fighters stay in frame.
+    const widen = aspect < 1.2 ? Math.min(2, 1.2 / aspect) : 1
     let fov: number
     let shiftX = 0
     let shiftY = 0
@@ -58,8 +61,15 @@ export function CameraRig() {
       } else {
         const mid = (a.x + b.x) / 2
         const sep = Math.abs(b.x - a.x)
-        tmpPos.set(mid * 0.85, MATCH_FRAMING.height, MATCH_FRAMING.baseDistance + sep * MATCH_FRAMING.distancePerSeparation)
-        tmpTarget.set(mid, MATCH_FRAMING.targetY, 0)
+        const halfWidth = Math.tan(MathUtils.degToRad(MATCH_FRAMING.fov / 2)) * widen * aspect // per unit of distance
+        const fit = (sep / 2 + MATCH_FRAMING.sideMargin) / halfWidth
+        tmpPos.set(mid * 0.85, MATCH_FRAMING.height, Math.max(fit, MATCH_FRAMING.baseDistance + sep * MATCH_FRAMING.distancePerSeparation))
+        // Jumps: follow part of the height and back off a little so heads stay in frame.
+        const lift = Math.max(a.y, b.y)
+        tmpPos.y += lift * 0.25
+        tmpPos.z += lift * 1.1
+        k = 3.2
+        tmpTarget.set(mid, MATCH_FRAMING.targetY + lift * 0.42, 0)
         fov = MATCH_FRAMING.fov
       }
     } else {
@@ -104,10 +114,7 @@ export function CameraRig() {
     camera.lookAt(lookAt.current)
     camera.rotation.z += shake.roll
 
-    // Narrow screens: widen the vertical FOV so both fighters stay in frame horizontally.
-    const aspect = size.width / size.height
-    if (aspect < 1.2) {
-      const widen = Math.min(2, 1.2 / aspect)
+    if (widen > 1) {
       fov = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(fov / 2)) * widen))
     }
     const newFov = MathUtils.damp(camera.fov, fov, k, dt)

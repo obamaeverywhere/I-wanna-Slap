@@ -18,7 +18,7 @@ Renders the arena with two idle fighters, a cinematic camera and the title menu.
 ## Characters
 - `types.ts`: the contract (`CharacterAppearance`, `CharacterProps`, `Expression`, `CharacterAnimation`).
 - `rig.ts`: bone names, ref creation and rest-pose dimensions.
-- `ProceduralCharacter.tsx`: builds the body from primitives under the named bone groups. Materials are created per character and disposed on unmount.
+- `ProceduralCharacter.tsx`: skins one sculpted mesh (see `parts/`) to the named bone groups. Materials are created per character and disposed on unmount.
 - `idleAnimation.ts`: a pure per-frame function `updateIdle(bones, state, t, dt, handedness, expression)`. The knee angle is solved from the hip drop, `acos((L - drop) / L)`, so the feet stay planted while the body bounces.
 - `presets.ts`: Max Smackowski and Patty Palms (temporary stand-ins).
 

@@ -5,7 +5,7 @@ export const TICK_RATE = 30
 export const TICK_SECONDS = 1 / TICK_RATE
 
 /** Fighters start at ±START_X on the world X axis, facing each other. Player 0 is on the left (-X). */
-export const START_X = 1.25
+export const START_X = 0.85
 /** Fighters can never be pushed beyond ±ARENA_HALF_WIDTH (the stage edge). */
 export const ARENA_HALF_WIDTH = 3.4
 

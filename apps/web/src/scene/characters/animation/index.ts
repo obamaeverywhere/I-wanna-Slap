@@ -15,7 +15,7 @@
  *   4. secondary motion: damped springs on head and hand rotations (overlap / follow-through)
  *   5. face layer (expression from the action or baseExpression, blinking, eye darts)
  */
-import { TICK_SECONDS, type FighterAction, type FighterIndex, type SlapPower } from '@slap/shared'
+import { REACH, TICK_SECONDS, type FighterAction, type FighterIndex, type SlapPower } from '@slap/shared'
 import { RIG, type RigBones } from '../rig'
 import type { Expression, Handedness } from '../types'
 import type { FighterView } from '../../../game/matchView'
@@ -28,6 +28,8 @@ import { poseBlock, poseBlockstun, poseDodge } from './defense'
 import { poseTaunt, poseVictory } from './emotes'
 import { createFaceState, updateFace } from './face'
 import { poseIdle } from './idle'
+import { poseAirborneLayer, poseJump, poseLanding } from './air'
+import { createWalk, poseWalk } from './walk'
 import { poseHitstun, poseKo } from './reactions'
 import { createSpring, dampingFor, stepSpring, type Spring } from './util'
 
@@ -37,6 +39,10 @@ export interface AnimationInput {
   /** Visual frame delta in seconds (time-scaled, clamped). */
   dt: number
   handedness: Handedness
+  /** Which fighter this is (null in the menu / creator). Not derivable from facing: jumps swap sides. */
+  index: FighterIndex | null
+  /** World units per character-local unit (so walking feet match the ground speed). */
+  rootScale: number
   baseExpression: Expression
   fighter: FighterView | null
 }
@@ -44,6 +50,8 @@ export interface AnimationInput {
 export interface Animator {
   update(bones: RigBones, input: AnimationInput): void
 }
+
+const LANDING_SECONDS = 0.16
 
 const ATTACK_ACTIONS: ReadonlySet<AnimAction> = new Set<AnimAction>(['windup', 'slap', 'recover'])
 
@@ -59,6 +67,7 @@ function blendTime(from: AnimAction, to: AnimAction): number {
     case 'blockstun':
       return 0.04
     case 'dodge':
+    case 'jump':
       return 0.05
     case 'windup':
       return 0.07
@@ -90,6 +99,11 @@ export function createAnimator(): Animator {
   // Stand-in view for the debug hook (reused; never escapes).
   const fakeView: FighterView = {
     x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    move: 0,
+    gap: REACH,
     facing: 1,
     action: 'idle',
     actionTime: 0,
@@ -100,6 +114,7 @@ export function createAnimator(): Animator {
     isLocal: false,
   }
 
+  const walk = createWalk()
   let ctx: PoseCtx | null = null
   let clock = 0
   let current: AnimAction = 'showcase'
@@ -108,6 +123,7 @@ export function createAnimator(): Animator {
   let blendStart = 0
   let blendDur = 0
   let hasPrev = false
+  let landing = 0
 
   function initialise(b: RigBones, t: number) {
     // Rest = identity rotations, unit scale, authored positions (Hips at standing height).
@@ -130,7 +146,7 @@ export function createAnimator(): Animator {
 
       // --- Resolve the view (debug override first).
       const root = b.Hips.parent
-      const index: FighterIndex = input.fighter ? (input.fighter.facing === 1 ? 0 : 1) : root && root.position.x > 0 ? 1 : 0
+      const index: FighterIndex = input.index ?? (root && root.position.x > 0 ? 1 : 0)
       const force = getForce(index)
       const dt = input.dt * (force ? force.speed : 1)
       clock += dt
@@ -141,7 +157,11 @@ export function createAnimator(): Animator {
         fakeView.action = forcedOut.action
         fakeView.actionTime = forcedOut.time
         fakeView.slapPower = force.power
-        fakeView.facing = index === 0 ? 1 : -1
+        fakeView.gap = input.fighter?.gap ?? REACH
+        fakeView.facing = input.fighter?.facing ?? (index === 0 ? 1 : -1)
+        fakeView.y = input.fighter?.y ?? 0
+        fakeView.vx = input.fighter?.vx ?? 0
+        fakeView.vy = input.fighter?.vy ?? 0
         view = fakeView
       }
       const action: AnimAction = view ? view.action : 'showcase'
@@ -172,7 +192,14 @@ export function createAnimator(): Animator {
       c.dt = dt
       c.side = side
       c.facing = view ? view.facing : index === 0 ? 1 : -1
+      c.y = view?.y ?? 0
+      c.vx = view?.vx ?? 0
+      c.vy = view?.vy ?? 0
+      if (c.y > 0.02) landing = 1
+      else landing = Math.max(0, landing - dt / LANDING_SECONDS)
       c.power = (view?.slapPower ?? 'quick') as SlapPower
+      // Knockback starts with the hit; keep aiming where the cheek was.
+      if (action !== 'recover') c.gap = (view ? view.gap : 0) / input.rootScale
       c.face.key = null
       c.face.dizzy = false
       c.face.mouthPulse = 1
@@ -180,10 +207,12 @@ export function createAnimator(): Animator {
       c.springRatio = 0.55
       if (!ATTACK_ACTIONS.has(action)) c.swingU = -1
       rest.applyRest(b)
+      if (action !== 'idle') walk.weight = 0
       switch (action) {
         case 'showcase':
         case 'idle':
           poseIdle(b, clock, side)
+          poseWalk(b, walk, view ? view.move * view.facing : 0, input.rootScale, dt)
           break
         case 'windup':
           poseWindup(c)
@@ -199,6 +228,9 @@ export function createAnimator(): Animator {
           break
         case 'blockstun':
           poseBlockstun(c)
+          break
+        case 'jump':
+          poseJump(c)
           break
         case 'dodge':
           poseDodge(c)
@@ -216,6 +248,10 @@ export function createAnimator(): Animator {
           poseVictory(c)
           break
       }
+
+      if (c.y > 0.02) {
+        if (ATTACK_ACTIONS.has(action) || action === 'hitstun') poseAirborneLayer(c, action !== 'hitstun')
+      } else if (landing > 0 && action === 'idle') poseLanding(c, landing)
 
       // --- 3. Cross-fade from the pose we were showing.
       if (blendDur > 0) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_INTENTS_PER_SECOND, PROTOCOL_VERSION, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@slap/shared'
+import { MAX_INTENTS_PER_SECOND, PROTOCOL_VERSION, REACH, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@slap/shared'
 import type { JoinResult, SimEvent } from '@slap/shared'
 import { RoomManager, normaliseCode, parseIntentMessage, tokensEqual } from '../rooms'
 import type { CloseReason, Room } from '../rooms'
@@ -131,6 +131,8 @@ describe('intents', () => {
   it('parseIntentMessage is strict and rebuilds the object', () => {
     expect(parseIntentMessage({ seq: 1, intent: { type: 'slap', power: 'quick', hp: 0 } })).toEqual({ seq: 1, intent: { type: 'slap', power: 'quick' } })
     expect(parseIntentMessage({ seq: 2, intent: { type: 'block', held: true } })).toEqual({ seq: 2, intent: { type: 'block', held: true } })
+    expect(parseIntentMessage({ seq: 3, intent: { type: 'move', dir: -1, x: 99 } })).toEqual({ seq: 3, intent: { type: 'move', dir: -1 } })
+    expect(parseIntentMessage({ seq: 4, intent: { type: 'jump', vy: 9 } })).toEqual({ seq: 4, intent: { type: 'jump' } })
     for (const bad of [
       null,
       42,
@@ -143,6 +145,10 @@ describe('intents', () => {
       { seq: 1, intent: { type: 'slap', power: 'mega' } },
       { seq: 1, intent: { type: 'block' } },
       { seq: 1, intent: { type: 'teleport' } },
+      { seq: 1, intent: { type: 'move' } },
+      { seq: 1, intent: { type: 'move', dir: 5 } },
+      { seq: 1, intent: { type: 'move', dir: '1' } },
+      { seq: 1, intent: { type: 'move', dir: NaN } },
       { seq: 1, intent: 'slap' },
       { seq: 1 },
     ]) {
@@ -248,7 +254,11 @@ describe('full match + rematch', () => {
     for (let i = 0; i < 20_000 && room.status === 'playing'; i++) {
       advance(1000 / 30)
       const m = room.match!
-      if (m.phase === 'fighting' && m.fighters[0].action === 'idle') rooms.intent('A', { seq: ++seq, intent: { type: 'slap', power: 'heavy' } })
+      if (m.phase === 'fighting' && m.fighters[0].action === 'idle') {
+        // Walk in, then slap. (Held input survives the round change but the positions reset.)
+        const near = m.fighters[1].x - m.fighters[0].x <= REACH
+        rooms.intent('A', { seq: ++seq, intent: near ? { type: 'slap', power: 'heavy' } : { type: 'move', dir: 1 } })
+      }
       rooms.tick()
     }
     expect(room.status).toBe('finished')

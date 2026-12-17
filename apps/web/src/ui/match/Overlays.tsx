@@ -81,9 +81,10 @@ export function ControlsHelp() {
         </tbody>
       </table>
       <p className="help__touch">
-        On touch screens: tap <strong>SLAP</strong> for a quick slap or <strong>HEAVY</strong> for a big one (on your slapping-hand side),
-        hold <strong>BLOCK</strong> to guard, tap <strong>DODGE</strong> to lean back and <strong>TAUNT</strong> to show off. The pause button is under the timer.
+        On touch screens: hold the <strong>arrow pad</strong> with your left thumb to walk, slide to turn back, and flick up to jump. With your right thumb tap <strong>SLAP</strong> or
+        {' '}<strong>HEAVY</strong>, hold <strong>BLOCK</strong> to guard and tap <strong>DODGE</strong> to lean back. The pause button is under the timer.
       </p>
+      <p className="help__tip">The arc on the floor is your slap reach. When it lights up, a slap will connect.</p>
       <p className="help__tip">Tip: dodge or block a slow heavy slap, then slap back while they recover for a COUNTER.</p>
     </div>
   )

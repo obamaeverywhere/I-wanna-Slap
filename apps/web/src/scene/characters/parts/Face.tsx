@@ -1,86 +1,82 @@
 /**
- * Head + face: skull, jaw, ears, eyes, brows, nose, blush, mouth and freckles.
- * The eye / look / brow / mouth groups are rig "bones" (see rig.ts) and are always mounted;
- * the animator moves them every frame, so option-driven offsets live on their children.
+ * Moving parts of the face: eyes, brows and mouths. (The skull, ears and nose are part of the
+ * sculpted figure.) The eye / look / brow / mouth groups are rig "bones" and always mounted; the
+ * animator moves them every frame:
+ *  - eye group scale.y = eyelid opening and look group position = pupil offset. Both are read by
+ *    the eye shader, which closes real eyelids instead of squashing the eyeball.
+ *  - brow rotation also slants the eyelid, so anger and worry read in the eyes.
  */
-import type { BrowStyle, CharacterAppearance, FaceShape } from '@slap/shared'
+import { useMemo } from 'react'
+import type { Group } from 'three'
+import type { CharacterAppearance } from '@slap/shared'
 import type { RigRefs } from '../rig'
-import type { Mats } from './materials'
-import { capsule, frecklesGeometry, HEAD_R, unitSphere, unitSphereLo } from './geometry'
+import type { EyeUniforms, Mats } from './materials'
+import { browGeometry, EYE, eyeGeometry, lensGeometry, mouthAnchor, mouthGeometry } from './figure'
+import { mouthAtlas } from './textures'
 
-/** Whole-head scale per face shape, plus jaw mass placement/scale. */
-export const FACE_SHAPES_3D: Record<FaceShape, { head: [number, number, number]; jaw: [number, number, number]; jawY: number; jawZ: number }> = {
-  round: { head: [1, 1, 1], jaw: [0.9, 0.7, 0.85], jawY: -0.12, jawZ: 0.05 },
-  oval: { head: [0.93, 1.08, 0.96], jaw: [0.86, 0.72, 0.85], jawY: -0.12, jawZ: 0.05 },
-  square: { head: [1.07, 0.96, 1.02], jaw: [1.0, 0.68, 0.88], jawY: -0.12, jawZ: 0.05 },
-  heart: { head: [1.04, 1.0, 0.98], jaw: [0.68, 0.74, 0.8], jawY: -0.15, jawZ: 0.08 },
-  long: { head: [0.9, 1.14, 0.97], jaw: [0.84, 0.86, 0.86], jawY: -0.16, jawZ: 0.05 },
-}
+const [RX, RY, RZ] = EYE.r
 
-const BROWS: Record<BrowStyle, { r: number; len: number; sy: number }> = {
-  classic: { r: 0.022, len: 0.1, sy: 1 },
-  thick: { r: 0.03, len: 0.11, sy: 1.15 },
-  thin: { r: 0.012, len: 0.11, sy: 1 },
+/** Copies the eye bones into the eye shader just before the eye is drawn. */
+function feedEye(u: EyeUniforms, eye: Group | null, look: Group | null, brow: Group | null, side: 1 | -1) {
+  if (!eye || !look || !brow) return
+  const lid = eye.scale.y
+  u.uLid.value = lid
+  // Inward bias keeps the gaze converging on the opponent instead of drifting wall-eyed.
+  u.uLook.value.set(look.position.x / RX - side * 0.13, look.position.y / RY - 0.02)
+  u.uTilt.value = Math.max(-0.3, Math.min(0.3, brow.rotation.z * 0.42))
 }
 
 export function FaceMeshes({ refs, a, mats }: { refs: RigRefs; a: CharacterAppearance; mats: Mats }) {
-  const R = HEAD_R
-  const shape = FACE_SHAPES_3D[a.faceShape]
-  const brow = BROWS[a.browStyle]
-  const S = unitSphere()
+  const mouth = mouthAnchor(a.faceShape)
+  useMemo(() => {
+    mats.mouth.map = mouthAtlas()
+  }, [mats])
   return (
     <>
-      <mesh material={mats.skin} geometry={S} scale={R} />
-      {/* Jaw / cheek mass gives a less perfectly spherical silhouette */}
-      <mesh material={mats.skin} geometry={S} position={[0, shape.jawY, shape.jawZ]} scale={[R * 0.82 * shape.jaw[0], R * 0.82 * shape.jaw[1], R * 0.82 * shape.jaw[2]]} />
-      {/* Ears */}
-      {[1, -1].map((s) => (
-        <mesh key={s} material={mats.skinShade} geometry={S} position={[s * R * 0.97, -0.01, -0.01]} scale={[0.45 * 0.075, 0.075, 0.75 * 0.075]} />
-      ))}
-
-      {/* Eyes: white + iris + pupil + glint. Eye group scales on Y to blink. */}
-      {([1, -1] as const).map((s) => (
-        <group key={s} ref={s === 1 ? refs.LeftEye : refs.RightEye} position={[s * 0.125, 0.045, 0.285]} rotation-y={s * 0.32}>
-          <mesh material={mats.eyeWhite} geometry={S} scale={[0.085, 0.085 * 1.15, 0.085 * 0.8]} />
-          <group ref={s === 1 ? refs.LeftLook : refs.RightLook}>
-            <mesh material={mats.iris} geometry={S} position-z={0.062} scale={[0.048, 0.048 * 1.1, 0.048 * 0.45]} />
-            <mesh material={mats.pupil} geometry={S} position-z={0.078} scale={[0.026, 0.026 * 1.1, 0.026 * 0.4]} />
-            <mesh material={mats.glint} geometry={unitSphereLo()} position={[0.017, 0.022, 0.086]} scale={0.011} />
+      {([1, -1] as const).map((s) => {
+        const L = s === 1
+        const eye = L ? refs.LeftEye : refs.RightEye
+        const look = L ? refs.LeftLook : refs.RightLook
+        const brow = L ? refs.LeftBrow : refs.RightBrow
+        return (
+          <group key={s}>
+            <group ref={eye}>
+              <group ref={look} />
+            </group>
+            <mesh
+              material={L ? mats.eyeMatL : mats.eyeMatR}
+              geometry={eyeGeometry()}
+              position={[s * EYE.x, EYE.y, EYE.z]}
+              rotation-y={s * EYE.yaw}
+              scale={[RX, RY, RZ]}
+              receiveShadow
+              onBeforeRender={() => feedEye(L ? mats.eyeL : mats.eyeR, eye.current, look.current, brow.current, s)}
+            />
+            {/* Brows: the sculpt's +x end is the outer, tapering one (mirrored on the right). */}
+            <group ref={brow} position={[s * 0.126, 0.165, 0.318]} rotation-y={s * 0.24}>
+              <mesh material={mats.toon} geometry={browGeometry(a.browStyle)} scale-x={s} position-y={a.accessories.includes('cap') ? 0 : 0.014} castShadow />
+            </group>
           </group>
-        </group>
-      ))}
+        )
+      })}
 
-      {/* Brows (bone groups; style only changes the child mesh) */}
-      {([1, -1] as const).map((s) => (
-        <group key={s} ref={s === 1 ? refs.LeftBrow : refs.RightBrow} position={[s * 0.13, 0.165, 0.315]} rotation-y={s * 0.3}>
-          <mesh material={mats.brow} geometry={capsule(brow.r, brow.len)} rotation-z={Math.PI / 2} scale={[brow.sy, 1, 0.8]} />
-        </group>
-      ))}
-
-      {/* Nose */}
-      <mesh material={mats.skinShade} geometry={S} position={[0, -0.04, 0.355]} scale={[0.055 * 1.1, 0.055 * 0.9, 0.055 * 0.9]} />
-      {/* Blush */}
-      {[1, -1].map((s) => (
-        <mesh key={s} material={mats.blush} geometry={S} position={[s * 0.2, -0.075, 0.285]} rotation-y={s * 0.6} scale={[0.06, 0.036, 0.018]} />
-      ))}
-      {a.accessories.includes('freckles') && <mesh material={mats.freckle} geometry={frecklesGeometry()} />}
-
-      {/* Mouth variants, toggled by expression */}
-      <group position={[0, -0.14, 0.325]} rotation-x={0.45}>
+      {/* Mouths, toggled by expression. The animator turns the smile upside down (its rest is PI), so it is flipped back here. */}
+      <group position={[mouth[0], mouth[1], mouth[2]]}>
         <group ref={refs.MouthSmile}>
-          <mesh material={mats.mouth}>
-            <torusGeometry args={[0.085, 0.02, 8, 24, Math.PI]} />
-          </mesh>
+          <mesh material={mats.mouth} geometry={mouthGeometry(a.faceShape, 'smile')} rotation-z={Math.PI} renderOrder={2} />
         </group>
-        <group ref={refs.MouthFrown} visible={false} position-y={-0.04}>
-          <mesh material={mats.mouth} scale={[0.8, 0.7, 1]}>
-            <torusGeometry args={[0.085, 0.02, 8, 24, Math.PI]} />
-          </mesh>
+        <group ref={refs.MouthFrown} visible={false}>
+          <mesh material={mats.mouth} geometry={mouthGeometry(a.faceShape, 'frown')} renderOrder={2} />
         </group>
-        <group ref={refs.MouthOpen} visible={false} position-y={-0.02}>
-          <mesh material={mats.mouth} geometry={S} scale={[0.07 * 0.8, 0.07 * 1.1, 0.07 * 0.4]} />
+        <group ref={refs.MouthOpen} visible={false}>
+          <mesh material={mats.mouth} geometry={mouthGeometry(a.faceShape, 'open')} renderOrder={2} />
         </group>
       </group>
+
+      {a.accessories.includes('glasses') &&
+        ([1, -1] as const).map((s) => (
+          <mesh key={s} material={mats.lens} geometry={lensGeometry()} position={[s * 0.128, 0.04, 0.372]} rotation-y={s * 0.24} scale={[0.11, 0.11, 0.014]} renderOrder={3} />
+        ))}
     </>
   )
 }

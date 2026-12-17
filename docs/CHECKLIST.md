@@ -23,7 +23,7 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ not started
 > These M1 items were later superseded by the full-game build: the arena HUD and camera-shot buttons, and keys 1/2/3. The full-game section below has the details.
 
 ### Known limitations / follow-ups
-- Characters are procedural stand-ins, not rigged GLBs, and the meshes are not merged (≈100 draw calls per fighter). Fine for two fighters; revisit with real assets.
+- Characters are sculpted in code, not authored GLBs.
 - R3F 9.8 internally uses the deprecated `THREE.Clock` and logs one console warning. This is harmless and should go away when R3F updates.
 - Headless FPS readings are capped at 60 and don't represent real devices. Real-device profiling (desktop and mobile) is still to do.
 - The UI uses system fonts. A licensed, self-hosted display font would improve the branding.
@@ -82,3 +82,13 @@ Built by seven parallel workstreams against shared contracts, then integrated an
   - The server sends `OPPONENT_LEFT` (not `EXPIRED`) when the grace period runs out.
   - Repeated reconnects each restart the grace window.
   - Faces are partly in profile on the match camera (mitigated with a 0.32 rad turn toward the camera).
+
+## Movement, jumping and sculpted characters (branch `movement-and-characters`) 2026-12-17
+- ✅ **Walking and spacing:** free left/right movement, shorter honest slap reach, floor range marker, step-in slaps. See `docs/systems/02-movement-and-spacing.md`.
+- ✅ **Jumping:** straight and diagonal (somersault), jump-overs that swap sides, one air slap per jump.
+- ✅ **Touch layout:** slide pad with jump flick for the left thumb, action cluster for the right.
+- ✅ **Balance:** blocking wins the next move, corner pushback, landing cost after air slaps, bots that walk and jump. Checked with scripted matches.
+- ✅ **Characters:** body, clothes and hair are one sculpted skinned mesh per fighter (`parts/sculpt.ts`, `bodyFields.ts`, `headFields.ts`, `figure.ts`), replacing the separate primitives. Draw calls for two fighters went from 128 to 14.
+- ✅ **Custom bot name** on the main menu, saved in the browser.
+- ⬜ **Real phones:** thumb comfort, frame rate and the pause when a new outfit is first built are untested on hardware.
+- ⬜ **Known visual nits:** thick brows can poke through a cap brim, a faint elbow line up close, an afro with a headband looks pinched, close-range flips can overlap the rival's head.

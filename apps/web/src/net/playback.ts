@@ -167,6 +167,7 @@ export class SnapshotPlayback {
       return {
         ...fb,
         x: snap ? fb.x : lerp(fa.x, fb.x, quantT),
+        y: snap ? fb.y : lerp(fa.y, fb.y, quantT),
         actionTick: continuing ? lerp(fa.actionTick, fb.actionTick, quantT) : fb.actionTick,
       }
     }

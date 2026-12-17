@@ -26,11 +26,13 @@ export const CREATOR_SHOT: ShotSpec = { position: [0, 1.45, 4.7], target: [0, 1.
 
 /** Match: the camera tracks the fighters' midpoint and pulls back as they separate. */
 export const MATCH_FRAMING = {
-  height: 2.0,
-  baseDistance: 5.0,
+  height: 1.95,
+  baseDistance: 4.5,
   distancePerSeparation: 0.65,
   targetY: 1.1,
   fov: 36,
+  /** World units kept visible beyond each fighter, so nobody walks out of frame on narrow screens. */
+  sideMargin: 0.75,
 }
 
 /** Close-up of one fighter, from the front-side (used by focusFighter, e.g. on KO). */

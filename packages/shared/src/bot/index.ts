@@ -11,7 +11,7 @@
  *  - Deterministic: its own seeded RNG; the same calls in the same order give the same inputs.
  */
 import { DODGE, REACH, SLAP } from '../sim/tuning'
-import { actionDuration, isCounterable, isFree, isSlapActive } from '../sim/rules'
+import { actionDuration, canReach, isAirborne, isCounterable, isFree, isSlapActive } from '../sim/rules'
 import { nextRandom } from '../sim/rng'
 import { NEUTRAL_INPUT, type FighterIndex, type FighterInput, type FighterState, type MatchState, type SlapPower } from '../sim/types'
 
@@ -44,12 +44,18 @@ interface BotProfile {
   tauntRate: number
   /** Ticks the guard stays up after the threat is over. */
   blockLinger: number
+  /** Chance, each time it picks new footwork while out of reach, to step in (else it waits). */
+  approachChance: number
+  /** Chance, instead of walking in, to jump in with a flying slap (or over the opponent). */
+  jumpChance: number
+  /** Chance, while in reach but not ready to attack, to step back out (else it stands its ground). */
+  retreatChance: number
 }
 
 const PROFILES: Record<BotDifficulty, BotProfile> = {
-  easy: { reaction: 10, jitter: 5, defendChance: 0.3, dodgeShare: 0.2, punishChance: 0.25, smartPunish: false, attackRate: 0.02, attackCooldown: 55, heavyShare: 0.3, tauntRate: 0.01, blockLinger: 8 },
-  normal: { reaction: 6, jitter: 3, defendChance: 0.6, dodgeShare: 0.3, punishChance: 0.6, smartPunish: true, attackRate: 0.035, attackCooldown: 30, heavyShare: 0.35, tauntRate: 0.004, blockLinger: 5 },
-  hard: { reaction: 3, jitter: 3, defendChance: 0.75, dodgeShare: 0.45, punishChance: 0.88, smartPunish: true, attackRate: 0.05, attackCooldown: 18, heavyShare: 0.35, tauntRate: 0.002, blockLinger: 3 },
+  easy: { reaction: 10, jitter: 5, defendChance: 0.3, dodgeShare: 0.2, punishChance: 0.25, smartPunish: false, attackRate: 0.02, attackCooldown: 55, heavyShare: 0.3, tauntRate: 0.01, blockLinger: 8, approachChance: 0.6, retreatChance: 0.1, jumpChance: 0.06 },
+  normal: { reaction: 4, jitter: 3, defendChance: 0.68, dodgeShare: 0.3, punishChance: 0.75, smartPunish: true, attackRate: 0.035, attackCooldown: 30, heavyShare: 0.35, tauntRate: 0.004, blockLinger: 5, approachChance: 0.8, retreatChance: 0.25, jumpChance: 0.1 },
+  hard: { reaction: 3, jitter: 3, defendChance: 0.8, dodgeShare: 0.45, punishChance: 0.88, smartPunish: true, attackRate: 0.05, attackCooldown: 18, heavyShare: 0.35, tauntRate: 0.002, blockLinger: 3, approachChance: 0.92, retreatChance: 0.4, jumpChance: 0.1 },
 }
 
 /**
@@ -63,6 +69,15 @@ function dodgeWindow(power: SlapPower): { latest: number; earliest: number } {
 }
 
 type VisibleAction = FighterState['action'] | 'whiffed'
+/** The bot steps in until it is this far inside its reach, so a small step back does not undo it. */
+const APPROACH_MARGIN = 0.15
+/** Footwork is re-decided every MIN..MIN+SPREAD ticks, so the bot commits to steps like a person. */
+const FOOTWORK_MIN = 9
+const FOOTWORK_SPREAD = 12
+
+type Footwork = 'hold' | 'in' | 'out' | 'jump'
+/** Jump-in range: from here a diagonal jump comes down on (or just past) the opponent. */
+const JUMP_IN = { min: 1.5, max: 2.6 }
 type Plan = 'none' | 'block' | 'dodge' | 'punish'
 
 export function createBot(difficulty: BotDifficulty, seed: number): Bot {
@@ -83,6 +98,10 @@ export function createBot(difficulty: BotDifficulty, seed: number): Bot {
   let guardUntil = -1 // state.tick until which block stays held
   let lastAttackTick = -1_000_000
   let lastRound = -1
+  let wasBlockstunned = false
+  let footwork: Footwork = 'hold'
+  let footworkUntil = -1
+  let airSlapDone = false
 
   const forget = () => {
     seenAction = null
@@ -90,6 +109,9 @@ export function createBot(difficulty: BotDifficulty, seed: number): Bot {
     decided = false
     plan = 'none'
     guardUntil = -1
+    wasBlockstunned = false
+    footwork = 'hold'
+    footworkUntil = -1
   }
 
   return {
@@ -106,7 +128,7 @@ export function createBot(difficulty: BotDifficulty, seed: number): Bot {
       const me = state.fighters[selfIndex]
       const opp = state.fighters[selfIndex === 0 ? 1 : 0]
       const dist = Math.abs(me.x - opp.x)
-      const inReach = dist <= REACH
+      const inReach = canReach(me, opp)
 
       // New opponent action instance? (visible state changed, or the same action restarted).
       // A slap that leaves its active window without connecting looks different (overextended).
@@ -123,10 +145,11 @@ export function createBot(difficulty: BotDifficulty, seed: number): Bot {
       const out: FighterInput = { ...NEUTRAL_INPUT }
 
       // 1. Defense against a visible windup (or an active slap if the bot is still slow).
-      const threat = opp.action === 'windup' || (opp.action === 'slap' && opp.actionTick < SLAP[opp.slapPower].active)
+      const jumpIn = opp.action === 'jump' && opp.vy < 0 && dist < JUMP_IN.max - 0.6
+      const threat = jumpIn || opp.action === 'windup' || (opp.action === 'slap' && opp.actionTick < SLAP[opp.slapPower].active)
       if (threat && noticed && !decided) {
         decided = true
-        if (roll() < p.defendChance) plan = roll() < p.dodgeShare ? 'dodge' : 'block'
+        if (roll() < p.defendChance) plan = !jumpIn && roll() < p.dodgeShare ? 'dodge' : 'block'
       }
       if (threat && (plan === 'block' || plan === 'dodge')) {
         const remaining = opp.action === 'windup' ? SLAP[opp.slapPower].windup - opp.actionTick : 0
@@ -154,6 +177,11 @@ export function createBot(difficulty: BotDifficulty, seed: number): Bot {
         plan = 'none'
       }
 
+      // A block wins the first move: answer it with a quick slap, as a player would.
+      const justBlocked = wasBlockstunned && isFree(me.action)
+      wasBlockstunned = me.action === 'blockstun'
+      if (justBlocked && inReach && !out.dodge && !out.slap && roll() < p.punishChance) out.slap = 'quick'
+
       // 3. Neutral: occasional attacks (off cooldown, in reach), occasional taunts.
       const neutral = !threat && !punishable && isFree(me.action) && !out.dodge && !out.slap
       if (neutral && state.tick >= guardUntil) {
@@ -164,6 +192,30 @@ export function createBot(difficulty: BotDifficulty, seed: number): Bot {
         }
       }
       if (out.slap) lastAttackTick = state.tick
+
+      // 4. Footwork: close the gap to attack, sometimes step back out of range while recharging.
+      if (state.tick >= footworkUntil) {
+        footworkUntil = state.tick + FOOTWORK_MIN + Math.floor(roll() * FOOTWORK_SPREAD)
+        const r = roll()
+        if (dist > JUMP_IN.min && dist < JUMP_IN.max && roll() < p.jumpChance) footwork = 'jump'
+        else if (dist > REACH - APPROACH_MARGIN) footwork = r < p.approachChance ? 'in' : 'hold'
+        else footwork = r < p.retreatChance && state.tick - lastAttackTick < p.attackCooldown ? 'out' : 'hold'
+      }
+      if (neutral && !out.slap && !out.taunt && state.tick >= guardUntil) {
+        if (footwork === 'jump') {
+          out.jump = true
+          out.move = me.facing
+          footwork = 'hold'
+          airSlapDone = false
+        } else if (footwork === 'in' && dist > REACH - APPROACH_MARGIN) out.move = me.facing
+        else if (footwork === 'out') out.move = me.facing === 1 ? -1 : 1
+      }
+
+      // 5. In the air: slap on the way down, timed so the hit comes out near the opponent's height.
+      if (me.action === 'jump' && isAirborne(me) && me.vy < -0.02 && !airSlapDone) {
+        airSlapDone = true
+        if (roll() < p.punishChance) out.slap = 'quick'
+      }
 
       // Guard is held while planned (releasing it does nothing if the bot is busy).
       out.block = !out.slap && !out.dodge && !out.taunt && state.tick < guardUntil

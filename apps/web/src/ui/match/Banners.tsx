@@ -107,6 +107,12 @@ interface Callout {
 
 const CALLOUT_MS = 950
 
+/** Side of the screen a fighter is on right now (jumping over swaps it). */
+function onLeft(i: FighterIndex): boolean {
+  const f = useMatchView.getState().state?.fighters
+  return f ? f[i].x < f[i === 0 ? 1 : 0].x : i === 0
+}
+
 export function HitCallouts() {
   const [items, setItems] = useState<Callout[]>([])
   const nextId = useRef(1)
@@ -115,7 +121,7 @@ export function HitCallouts() {
     const timers = new Set<number>()
     const add = (text: string, fighter: FighterIndex, tone: Callout['tone']) => {
       const id = nextId.current++
-      setItems((list) => [...list.slice(-2), { id, text, side: fighter === 0 ? 'left' : 'right', tone }])
+      setItems((list) => [...list.slice(-2), { id, text, side: onLeft(fighter) ? 'left' : 'right', tone }])
       const t = window.setTimeout(() => {
         timers.delete(t)
         setItems((list) => list.filter((c) => c.id !== id))

@@ -11,9 +11,9 @@
  *    sessionStorage (per tab) and calls room:resume after a disconnect, within RECONNECT_GRACE_SECONDS.
  */
 import type { CharacterAppearance } from './appearance'
-import type { FighterIndex, MatchState, SimEvent, SlapPower } from './sim/types'
+import type { FighterIndex, MatchState, MoveDir, SimEvent, SlapPower } from './sim/types'
 
-export const PROTOCOL_VERSION = 1
+export const PROTOCOL_VERSION = 2
 /** Room codes use an unambiguous alphabet (no 0/O/1/I/L). */
 export const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 export const ROOM_CODE_LENGTH = 8
@@ -24,8 +24,12 @@ export const MAX_INTENTS_PER_SECOND = 20
 export type Intent =
   | { type: 'slap'; power: SlapPower }
   | { type: 'dodge' }
+  /** Jumps in the currently held move direction. */
+  | { type: 'jump' }
   | { type: 'block'; held: boolean }
   | { type: 'taunt' }
+  /** Held walk direction in world space; send on change (0 = released). */
+  | { type: 'move'; dir: MoveDir }
 
 export interface IntentMessage {
   seq: number

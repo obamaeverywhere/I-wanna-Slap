@@ -121,12 +121,19 @@ export function parseIntentMessage(msg: unknown): { seq: number; intent: Intent 
     }
     case 'dodge':
       return { seq, intent: { type: 'dodge' } }
+    case 'jump':
+      return { seq, intent: { type: 'jump' } }
     case 'taunt':
       return { seq, intent: { type: 'taunt' } }
     case 'block': {
       const held = own(raw, 'held')
       if (typeof held !== 'boolean') return null
       return { seq, intent: { type: 'block', held } }
+    }
+    case 'move': {
+      const dir = own(raw, 'dir')
+      if (dir !== -1 && dir !== 0 && dir !== 1) return null
+      return { seq, intent: { type: 'move', dir } }
     }
     default:
       return null

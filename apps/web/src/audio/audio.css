@@ -43,15 +43,13 @@
 
 /* Touch devices in a match: the HUD's touch pads own both bottom corners, so sit top-right,
    just below the health-bar row (the pause button is top-centre, bars span the top). */
-@media (hover: none) and (pointer: coarse) {
-  .audio-toggle--match {
-    bottom: auto;
-    left: auto;
-    right: calc(12px + env(safe-area-inset-right));
-    top: calc(96px + env(safe-area-inset-top));
-    width: 32px;
-    height: 32px;
-  }
+.touch-ui .audio-toggle--match {
+  bottom: auto;
+  left: auto;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(96px + env(safe-area-inset-top));
+  width: 32px;
+  height: 32px;
 }
 
 @media (prefers-reduced-motion: reduce) {

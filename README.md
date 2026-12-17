@@ -19,16 +19,22 @@ npm run typecheck    # all packages
 npm run build        # production client → apps/web/dist (set VITE_SERVER_URL to enable online)
 ```
 
+The **Bot name** box on the menu renames your practice opponent. Leave it empty to use the bot's own name.
+
 ## Controls
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Quick slap | J or ← | SLAP |
-| Heavy slap | K or → | HEAVY |
-| Block (hold) | L or ↓ | BLOCK |
-| Dodge | Space or ↑ | DODGE |
+| Walk | ← → or A D (hold) | ◀ ▶ pad (hold, slide to turn) |
+| Quick slap | J or F | SLAP |
+| Heavy slap | K or G | HEAVY |
+| Block (hold) | ↓, S or L | BLOCK |
+| Jump (hold ← / → to flip that way) | ↑ or W | JUMP, or flick up on the pad |
+| Dodge | Space | DODGE |
 | Taunt | T | TAUNT |
 | Pause | Esc or P | ❚❚ |
 | Mute | M | 🔈 |
+
+The arc on the floor is your slap reach: blue means step closer, orange means a slap will connect.
 
 ## Repository layout
 ```

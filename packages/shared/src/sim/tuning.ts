@@ -28,15 +28,20 @@ export const SLAP: Record<'quick' | 'heavy', SlapTuning> = {
   heavy: { windup: 15, active: 4, recover: 20, whiffRecover: 30, damage: 18, hitstun: 20, knockback: 0.14, hitstop: 6 },
 }
 
-/** Max distance between fighters (|x0 - x1|) at which a slap can connect. */
-export const REACH = 2.9
+/**
+ * Max distance between fighters (|x0 - x1|) at which a slap can connect. Tuned to where the palm
+ * visibly lands: the animation, the floor marker and the sim must agree, or range can't be learned.
+ * Smaller than the starting gap (2 * START_X): a round opens one step out of range.
+ */
+export const REACH = 1.35
 
 export const BLOCK = {
   /** Fraction of damage taken through a block. */
   chipRatio: 0.2,
-  blockstun: 10,
-  /** Knockback multiplier when blocked. */
-  knockbackRatio: 0.4,
+  /** Shorter than SLAP.quick.recover: whoever blocks gets to act first, so mashing loses to guarding. */
+  blockstun: 5,
+  /** Knockback multiplier when blocked. Small, so the blocker is still close enough to slap back. */
+  knockbackRatio: 0.1,
 }
 
 export const DODGE = {
@@ -55,9 +60,25 @@ export const COUNTER = {
 export const MOVEMENT = {
   /** Velocity multiplier per tick (knockback slide decay). */
   friction: 0.82,
-  /** Units per tick an idle fighter walks back toward its starting mark. */
-  returnSpeed: 0.03,
+  /** Walk speed toward / away from the opponent, in units per tick. Retreating is slower. */
+  forwardSpeed: 0.06,
+  backSpeed: 0.045,
 }
+
+/** Jump arc: 24 ticks (0.8 s) in the air, peaking at 1.8 units, about 2.4 units long when diagonal. */
+export const JUMP = {
+  takeoffSpeed: 0.3,
+  gravity: 0.025,
+  /** Horizontal drift per tick for a diagonal jump. Enough to clear a rival from slapping distance. */
+  driftSpeed: 0.1,
+  /** Drift kept after landing a slap in the air, so the attacker drops beside the target. */
+  hitDriftRatio: 0.3,
+  /** Upward pop given to a fighter slapped out of the air. */
+  hitPop: 0.08,
+}
+
+/** Vertical slap reach: how far the target's feet may be above / below the attacker's. */
+export const REACH_Y = { above: 0.7, below: 1.0 }
 
 export const TAUNT = { duration: 30 }
 
@@ -68,8 +89,11 @@ export const KO = { fallTicks: 18 }
  * ---- Additions owned by the sim workstream (new exports only; the names above are unchanged). ----
  */
 
-/** Minimum distance kept between the two fighters (they can never overlap or cross). */
-export const SEPARATION = { min: 0.9 }
+/**
+ * Bodies keep `min` apart while their feet are within `bodyHeight` of each other; higher than that,
+ * one can pass over the other. Overlap after a jump is resolved at `maxPush` per tick (no popping).
+ */
+export const SEPARATION = { min: 1.05, bodyHeight: 0.9, maxPush: 0.2 }
 
 /** Below this |vx| (units/tick) a knockback slide is considered finished and snapped to 0. */
 export const SLIDE_STOP_SPEED = 0.002

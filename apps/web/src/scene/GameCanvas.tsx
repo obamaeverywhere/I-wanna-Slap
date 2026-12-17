@@ -9,6 +9,7 @@ import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
 import { PostFX } from './effects/PostFX'
 import { MatchEffects } from './effects/MatchEffects'
+import { ReachMarker } from './effects/ReachMarker'
 import { CreatorPreview } from '../creator/CreatorPreview'
 
 /**
@@ -43,6 +44,7 @@ export default function GameCanvas() {
         <Arena />
         <Fighters />
         {phase === 'creator' && <CreatorPreview />}
+        {phase === 'match' && <ReachMarker />}
         <MatchEffects />
         <PostFX />
       </Suspense>

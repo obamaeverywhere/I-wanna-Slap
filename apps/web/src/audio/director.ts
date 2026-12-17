@@ -60,6 +60,7 @@ export class SoundDirector {
         S.dodgeWhoosh(this.ctx, out, t)
         this.crowd.swell(0.25, t + 0.1)
         break
+      case 'jump':
       case 'whiff':
         S.whiffSwish(this.ctx, out, t)
         break

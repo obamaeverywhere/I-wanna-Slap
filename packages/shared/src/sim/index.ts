@@ -5,5 +5,5 @@
 export * from './types'
 export * from './tuning'
 export * from './inputBuffer'
-export { actionDuration, isCounterable, isFree, isInvulnerable, isSlapActive, overextendTicks } from './rules'
+export { actionDuration, canReach, isAirborne, isCounterable, isFree, isInvulnerable, isSlapActive, overextendTicks } from './rules'
 export { createMatch, stepMatch } from './match'
