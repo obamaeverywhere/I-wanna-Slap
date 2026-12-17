@@ -34,13 +34,6 @@ interface GameState {
   toggleQuality: () => void
 }
 
-function detectInitialQuality(): QualityLevel {
-  if (typeof window === 'undefined') return 'high'
-  const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false
-  const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 600
-  return coarsePointer && smallScreen ? 'low' : 'high'
-}
-
 /** An invite link (?room=CODE) opens straight into the lobby. */
 function initialPhase(): GamePhase {
   if (typeof window === 'undefined') return 'menu'
@@ -58,7 +51,8 @@ const savedPlayer = loadPlayerAppearance() ?? FIGHTER_MAX
 export const useGameStore = create<GameState>()((set, get) => ({
   phase: initialPhase(),
   matchMode: null,
-  quality: detectInitialQuality(),
+  // Everyone starts on High; the menu button switches to Low, and the resolution adapts by itself.
+  quality: 'high',
   playerAppearance: savedPlayer,
   fighters: [savedPlayer, pickOpponent(savedPlayer)],
 
