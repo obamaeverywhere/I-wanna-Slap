@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Authoritative multiplayer server for I WANNA SLAP (Socket.IO).",
+  "description": "Authoritative multiplayer server for KOSHAY DE! (Socket.IO).",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",

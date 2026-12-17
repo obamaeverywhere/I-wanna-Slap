@@ -1,4 +1,5 @@
 /** Inside a room: code, invite link (copy / share), both players, ready toggle, status, leave. */
+import { GAME_NAME } from '../../game/brand'
 import { useEffect, useRef, useState } from 'react'
 import { RECONNECT_GRACE_SECONDS, type FighterIndex, type RoomPlayerInfo } from '@slap/shared'
 import { useGameStore } from '../../state/gameStore'
@@ -102,7 +103,7 @@ function InviteBox({ code }: { code: string }) {
 
   const share = async () => {
     try {
-      await navigator.share({ title: 'I WANNA SLAP', text: `Come get slapped! Room ${code}`, url: link })
+      await navigator.share({ title: GAME_NAME, text: `Come get slapped! Room ${code}`, url: link })
     } catch {
       /* cancelled by the user */
     }

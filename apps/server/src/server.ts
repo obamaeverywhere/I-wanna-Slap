@@ -1,5 +1,5 @@
 /**
- * Socket.IO transport + HTTP health endpoint + the global fixed-rate match loop.
+ * Socket.IO transport + HTTP endpoints (/health, /players) + the global fixed-rate match loop.
  * All game/room rules live in rooms.ts; this file only maps sockets to RoomManager calls.
  */
 import { createServer } from 'node:http'
@@ -13,6 +13,7 @@ import { RoomManager } from './rooms'
 import type { Room } from './rooms'
 import { DEFAULT_ORIGINS } from './config'
 import { clientIp } from './clientIp'
+import type { PlayerCount } from './playerCount'
 
 export interface SlapServerOptions {
   /** 0 = random free port (tests). */
@@ -27,6 +28,8 @@ export interface SlapServerOptions {
   maxRooms?: number
   maxConnections?: number
   maxConnectionsPerIp?: number
+  /** Total number of players for the menu (null = switched off). */
+  playerCount?: PlayerCount | null
   /** Simulation tick interval; defaults to 1000 / TICK_RATE. Tests use a much shorter interval. */
   tickIntervalMs?: number
   /** How often grace periods and idle TTLs are checked. */
@@ -54,6 +57,8 @@ const FLOOD_PACKETS_PER_SECOND = 120
 const FLOOD_BURST_PACKETS = 600
 /** New connections per IP per minute (reconnect loops included). */
 const HANDSHAKES_PER_MINUTE = 120
+/** New players counted per IP per day. Generous, because a whole mobile network can share one address. */
+const NEW_PLAYERS_PER_DAY = 40
 const MAX_HTTP_BUFFER_BYTES = 16 * 1024
 
 type EngineConnection = Parameters<Parameters<Server['engine']['on']>[1]>[0]
@@ -89,9 +94,26 @@ export async function createSlapServer(opts: SlapServerOptions = {}): Promise<Sl
       res.end(JSON.stringify({ ok: true, rooms: rooms.rooms.size, uptime: Math.round((now() - startedAt) / 1000), ipSource }))
       return
     }
+    if (path === '/players' && (req.method === 'GET' || req.method === 'POST')) {
+      const origin = req.headers.origin
+      const allowed = origin !== undefined && origins.has(origin)
+      const reply = (status: number, players: number | null) => {
+        if (allowed) res.setHeader('Access-Control-Allow-Origin', origin)
+        res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin' })
+        res.end(JSON.stringify({ players }))
+      }
+      const count = opts.playerCount
+      if (req.method === 'GET') void (count?.get() ?? Promise.resolve(null)).then((n) => reply(200, n))
+      else if (!allowed) reply(403, null)
+      else if (!count) reply(503, null)
+      else if (!newPlayerLimiter.take(ipOf(req).key)) reply(429, null)
+      else void count.add().then((n) => reply(n === null ? 503 : 200, n))
+      return
+    }
     res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found')
   })
 
+  const newPlayerLimiter = new KeyedRateLimiter(NEW_PLAYERS_PER_DAY, NEW_PLAYERS_PER_DAY / 86_400, now)
   const handshakeLimiter = new KeyedRateLimiter(HANDSHAKES_PER_MINUTE, HANDSHAKES_PER_MINUTE / 60, now)
   /** Open connections per client IP. */
   const openPerIp = new Map<string, number>()
@@ -263,6 +285,7 @@ export async function createSlapServer(opts: SlapServerOptions = {}): Promise<Sl
       rooms.sweep()
       ipLimiter.prune()
       handshakeLimiter.prune()
+      newPlayerLimiter.prune()
     } catch (err) {
       log(`sweep error: ${err instanceof Error ? err.message : 'unknown'}`)
     }

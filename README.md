@@ -1,6 +1,8 @@
-# I WANNA SLAP
+# KOSHAY DE!
 
-A browser-based 3D cartoon slap-fighting game for two players.
+**রাগের একটাই সমাধান**
+
+A browser-based 3D cartoon slap-fighting game for two players. Formerly "I WANNA SLAP", which the repository, web address and server address still use.
 **Status:**
 - **Playable:** practice vs a bot, the character creator, and 1v1 online play through private invite links. Online play needs the game server running.
 - **Progress:** see [docs/CHECKLIST.md](docs/CHECKLIST.md).

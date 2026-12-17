@@ -1,16 +1,17 @@
 /**
- * Center banners (countdown, SLAP!, then the round result in Bangla) and Bangla hit callouts (counter,
+ * Center banners (countdown, the game's name as the start shout, then the round result in Bangla) and Bangla hit callouts (counter,
  * blocked, dodged).
  * Persistent banners are DERIVED FROM STATE (robust to dropped events, online snapshots and the stub sim);
  * sim events only refine round-end details and drive the transient callouts.
  */
+import { GAME_NAME } from '../../game/brand'
 import { useEffect, useRef, useState } from 'react'
 import { COUNTDOWN_SECONDS, ROUNDS_TO_WIN, TICK_RATE, type FighterIndex, type MatchState, type SimEvent } from '@slap/shared'
 import { onMatchEvent, useMatchView } from '../../game/matchView'
 import { useGameStore } from '../../state/gameStore'
 import { LINES, lineFor } from '../../game/bangla/lines'
 
-/** Seconds "SLAP!" stays up after the fight starts. */
+/** Seconds the start shout stays up after the fight starts. */
 const GO_SECONDS = 0.9
 /** Seconds into matchOver before the results screen appears (the round-end banner already played). */
 export const RESULTS_DELAY_SECONDS = 0.4
@@ -75,7 +76,7 @@ export function CenterBanner() {
     big = parts[2]!
     tone = 'count'
   } else if (parts[0] === 'go') {
-    big = 'SLAP!'
+    big = GAME_NAME
     tone = 'go'
   } else {
     lang = 'bn'

@@ -104,7 +104,7 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ⬜ No Content-Security-Policy yet (extra hardening; no script-injection hole was found).
 
 ## Bangla lines 2026-12-17
-- ✅ **Pop-ups, callouts and round results** in Bangla, with a bundled Bangla font. Menus, the countdown and the "SLAP!" start banner stay in English.
+- ✅ **Pop-ups, callouts and round results** in Bangla, with a bundled Bangla font. Menus, the countdown and the start banner stay in English letters.
 - ✅ **Voice lines:** 112 clips across two male and two female voices, matched to the pop-ups and to each character's Voice setting. Eight clips were still mispronounced after the retakes and are left out (pop-up only). See `docs/systems/03-bangla-lines.md` for the list, credits and how to add more.
 - ✅ **Fixed:** a line without a voice clip used to silence the slap sound and stop later effects. Effects, sound and HUD now fail separately.
 
@@ -115,3 +115,11 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ **Randomize** picks a new name, voice and look that go together.
 - ✅ **Audience:** cartoon spectators with faces, hair, headscarves and caps, Bangladesh flags and Bangla signs. They clap and sway, jump up for big slaps and go wild on a K.O., with camera flashes (left out under reduced motion). Fewer and simpler spectators on Low graphics.
 - ⬜ Audience frame rate is untested on real phones.
+
+## Renamed to KOSHAY DE! 2026-12-18
+- ✅ New name and the tagline "রাগের একটাই সমাধান" on the menu, ring floor, big screen, start banner, page title and share text. Set in `apps/web/src/game/brand.ts`.
+- The repository, web address, server address and saved-character key keep the old name, so shared links and saved characters still work.
+
+## Player count on the menu 2026-12-18
+- ✅ "N people have played" under the tagline, counted once per browser when its first match starts. See "Player count" in `docs/systems/server.md`.
+- ⬜ **Needs the Upstash settings on Render** (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Until then the menu shows no number.

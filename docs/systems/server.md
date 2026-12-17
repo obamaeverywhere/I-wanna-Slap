@@ -103,6 +103,7 @@ The server broadcasts `room:state` on every change. Errors arrive as `{ok:false,
 | `TRUST_PROXY` | `0` | The number of reverse-proxy hops in front of the server, used when `CLIENT_IP_HEADER` is unset or missing. The client IP is then taken from `X-Forwarded-For`, counting that many entries from the right. If the value is too low, every player shares the proxy's IP and its limits. If it is too high, clients can spoof their IP. **Do not rely on it on Render**, where the last entry is a proxy address. |
 | `MAX_CONNECTIONS` | `600` | The cap on open connections in total. |
 | `MAX_CONNECTIONS_PER_IP` | `30` | The cap on open connections per client IP. It is generous because homes, schools and mobile networks share addresses. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | unset | Where the number of players is kept (see "Player count"). Both are needed; without them the menu shows no number. The token is a secret: set it only in the host's environment settings. |
 | `RECONNECT_GRACE_SECONDS` | `30` (the protocol constant) | The reconnect window. |
 | `ROOM_IDLE_TTL_SECONDS` | `1800` | The idle-room expiry. |
 | `ROOM_ATTEMPTS_PER_MINUTE` | `10` | The per-IP limit on create, join and resume attempts. |
@@ -117,6 +118,13 @@ npm test -w @slap/server   # about 2 s; tests use port 0
 npm run typecheck -w @slap/server
 ```
 In `npm run dev`, the web client defaults to `http://<host>:3001`, so two browser tabs (or two devices on the LAN) can play against each other.
+
+## Player count
+The menu shows how many people have played. `GET /players` returns `{"players": n}` (`null` when not set up or unreachable) and `POST /players` adds one.
+- **What counts:** a browser is counted once, when its first match (practice or online) starts. The same person on a second device, or after clearing browser data, counts again. People who played before this feature are only counted when they play again.
+- **Storage:** the total lives in a free [Upstash](https://upstash.com) Redis database, because Render's free plan loses all local data on a restart. Only the total is stored.
+- **Abuse:** only requests from the game's own site are accepted, at most 40 new players per address per day. A determined cheater could still inflate the number; it is for fun, not statistics.
+- **Tests:** automated browsers (`navigator.webdriver`) are not counted, so checks on the live site do not change the number.
 
 ## Deploy (persistent Node host)
 The server keeps rooms in memory and needs long-lived WebSockets, so it must run on a persistent Node process, not on serverless functions.

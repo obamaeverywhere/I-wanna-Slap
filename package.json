@@ -2,7 +2,7 @@
   "name": "i-wanna-slap",
   "private": true,
   "version": "0.1.0",
-  "description": "I WANNA SLAP \u2014 a browser-based 3D cartoon slap-fighting game (monorepo root).",
+  "description": "KOSHAY DE! \u2014 a browser-based 3D cartoon slap-fighting game (monorepo root).",
   "workspaces": [
     "packages/*",
     "apps/*"

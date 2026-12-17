@@ -1,5 +1,6 @@
 /** Server configuration from environment variables (see docs/systems/server.md). */
 import { RECONNECT_GRACE_SECONDS } from '@slap/shared'
+import type { PlayerCountStore } from './playerCount'
 
 export const DEFAULT_ORIGINS = ['http://localhost:5173', 'http://localhost:4173', 'https://obamaeverywhere.github.io']
 
@@ -19,6 +20,8 @@ export interface ServerConfig {
   /** Open connections allowed in total and per client IP. */
   maxConnections: number
   maxConnectionsPerIp: number
+  /** Where the number of players is kept (null = not set up, so the menu shows no number). */
+  playerCountStore: PlayerCountStore | null
 }
 
 function int(v: string | undefined, fallback: number, min: number, max: number): number {
@@ -36,6 +39,17 @@ export function parseOrigins(v: string | undefined): string[] {
     .filter(Boolean)
 }
 
+function playerCountStore(env: NodeJS.ProcessEnv): PlayerCountStore | null {
+  const url = env.UPSTASH_REDIS_REST_URL?.trim()
+  const token = env.UPSTASH_REDIS_REST_TOKEN?.trim()
+  if (!url && !token) return null
+  if (!token || !url?.startsWith('https://')) {
+    console.warn('[slap-server] player count is off: UPSTASH_REDIS_REST_URL (https://...) and UPSTASH_REDIS_REST_TOKEN are both needed')
+    return null
+  }
+  return { url, token }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   return {
     port: int(env.PORT, 3001, 0, 65535),
@@ -50,5 +64,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     maxRooms: int(env.MAX_ROOMS, 300, 1, 1_000_000),
     maxConnections: int(env.MAX_CONNECTIONS, 600, 2, 1_000_000),
     maxConnectionsPerIp: int(env.MAX_CONNECTIONS_PER_IP, 30, 2, 1_000_000),
+    playerCountStore: playerCountStore(env),
   }
 }

@@ -1,7 +1,26 @@
+import { useEffect } from 'react'
+import { GAME_NAME, LOGO_LINES, TAGLINE } from '../game/brand'
 import { DISPLAY_NAME_MAX } from '@slap/shared'
 import { useGameStore } from '../state/gameStore'
 import { useBotName, withBotName } from '../game/practice/botName'
 import { SERVER_URL } from '../config'
+import { startPlayerCount, usePlayerCount } from '../net/playerCount'
+
+/** Keeps its line free while the number loads, so the buttons never jump under a finger. */
+function PlayerCount() {
+  const players = usePlayerCount((s) => s.players)
+  useEffect(startPlayerCount, [])
+  if (!SERVER_URL) return null
+  return (
+    <p className="menu__players">
+      {players !== null && (
+        <>
+          <strong>{players.toLocaleString('en-US')}</strong> {players === 1 ? 'person has' : 'people have'} played
+        </>
+      )}
+    </p>
+  )
+}
 
 /** Title screen (owned by integration). Every button is a real action. */
 export function MainMenu() {
@@ -22,11 +41,14 @@ export function MainMenu() {
 
   return (
     <section className={`menu ${visible ? 'is-visible' : ''}`} aria-hidden={!visible} inert={!visible}>
-      <h1 className="logo">
-        <span className="logo__small">I WANNA</span>
-        <span className="logo__big">SLAP!</span>
+      <h1 className="logo" aria-label={GAME_NAME}>
+        <span className="logo__small">{LOGO_LINES[0]}</span>
+        <span className="logo__big">{LOGO_LINES[1]}</span>
       </h1>
-      <p className="menu__tagline">The championship of the open palm.</p>
+      <div className="menu__sub">
+        <p className="menu__tagline" lang="bn">{TAGLINE}</p>
+        <PlayerCount />
+      </div>
 
       <nav className="menu__actions">
         <button className="btn btn--primary" onClick={startPractice} autoFocus>

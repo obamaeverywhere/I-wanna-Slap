@@ -1,6 +1,7 @@
 /** Authoritative multiplayer server entry: config from env, graceful shutdown on SIGTERM/SIGINT. */
 import { PROTOCOL_VERSION } from '@slap/shared'
 import { loadConfig } from './config'
+import { createPlayerCount } from './playerCount'
 import { createSlapServer } from './server'
 
 const log = (m: string) => console.log(`[slap-server] ${m}`)
@@ -17,9 +18,10 @@ const server = await createSlapServer({
   maxRooms: config.maxRooms,
   maxConnections: config.maxConnections,
   maxConnectionsPerIp: config.maxConnectionsPerIp,
+  playerCount: config.playerCountStore && createPlayerCount(config.playerCountStore, log),
   log,
 })
-log(`protocol v${PROTOCOL_VERSION}, clientIpHeader=${config.clientIpHeader ?? 'none'}, trustProxy=${config.trustProxy}`)
+log(`protocol v${PROTOCOL_VERSION}, clientIpHeader=${config.clientIpHeader ?? 'none'}, trustProxy=${config.trustProxy}, playerCount=${config.playerCountStore ? 'on' : 'off'}`)
 
 let stopping = false
 async function shutdown(signal: string) {

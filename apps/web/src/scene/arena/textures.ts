@@ -1,4 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { BANGLA_FONT } from '../../game/bangla/lines'
+import { GAME_NAME, LOGO_LINES, TAGLINE } from '../../game/brand'
 
 /**
  * Procedural canvas textures. Generated at runtime, so the prototype ships
@@ -71,17 +73,17 @@ export function createStageTexture(size = 2048) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.lineJoin = 'round'
-  ctx.font = font(size * 0.07)
-  ctx.lineWidth = size * 0.012
+  ctx.font = font(size * 0.105)
+  ctx.lineWidth = size * 0.016
   ctx.strokeStyle = '#0b1a24'
-  ctx.strokeText('I WANNA', 0, -size * 0.085)
+  ctx.strokeText(LOGO_LINES[0], 0, -size * 0.085)
   ctx.fillStyle = '#fff3e0'
-  ctx.fillText('I WANNA', 0, -size * 0.085)
+  ctx.fillText(LOGO_LINES[0], 0, -size * 0.085)
   ctx.font = font(size * 0.15)
   ctx.lineWidth = size * 0.02
-  ctx.strokeText('SLAP!', 0, size * 0.04)
+  ctx.strokeText(LOGO_LINES[1], 0, size * 0.04)
   ctx.fillStyle = '#ffd23f'
-  ctx.fillText('SLAP!', 0, size * 0.04)
+  ctx.fillText(LOGO_LINES[1], 0, size * 0.04)
   ctx.restore()
 
   // Starting marks for each fighter.
@@ -102,9 +104,20 @@ export function createStageTexture(size = 2048) {
   return finish(c)
 }
 
-/** Big-screen graphic behind the stage. Rendered emissive. */
+/** Big-screen graphic behind the stage. Rendered emissive. Redrawn once the Bangla font is in. */
 export function createScreenTexture(w = 2048, h = 640) {
   const { c, ctx } = makeCanvas(w, h)
+  const tex = finish(c)
+  const draw = () => {
+    drawScreen(ctx, w, h)
+    tex.needsUpdate = true
+  }
+  draw()
+  void document.fonts?.load(`800 100px ${BANGLA_FONT}`, TAGLINE).then(draw, () => {})
+  return tex
+}
+
+function drawScreen(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const g = ctx.createLinearGradient(0, 0, w, h)
   g.addColorStop(0, '#ff3d6e')
   g.addColorStop(0.5, '#ff7a3d')
@@ -129,19 +142,18 @@ export function createScreenTexture(w = 2048, h = 640) {
   ctx.font = font(h * 0.42)
   ctx.lineWidth = h * 0.05
   ctx.strokeStyle = '#1a0b26'
-  ctx.strokeText('I WANNA SLAP', w / 2, h * 0.47)
+  ctx.strokeText(GAME_NAME, w / 2, h * 0.47)
   ctx.fillStyle = '#fff8ec'
-  ctx.fillText('I WANNA SLAP', w / 2, h * 0.47)
-  ctx.font = font(h * 0.1)
+  ctx.fillText(GAME_NAME, w / 2, h * 0.47)
+  ctx.font = `800 ${h * 0.15}px ${BANGLA_FONT}`
   ctx.fillStyle = '#1a0b26'
-  ctx.fillText('★  CHAMPIONSHIP OF THE OPEN PALM  ★', w / 2, h * 0.86)
+  ctx.fillText(`★  ${TAGLINE}  ★`, w / 2, h * 0.84)
 
   // Scanlines.
   for (let y = 0; y < h; y += 4) {
     ctx.fillStyle = 'rgba(0,0,0,0.08)'
     ctx.fillRect(0, y, w, 1)
   }
-  return finish(c)
 }
 
 /** Vertical gradient for light shafts: bright at the top, fading to nothing. */
