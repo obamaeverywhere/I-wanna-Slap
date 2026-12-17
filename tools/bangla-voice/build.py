@@ -35,6 +35,7 @@ RETAKE_MOODS = [
     '{n} speaks with anger in a clear, expressive voice at a slightly slow pace.',
 ]
 GOOD = 0.93
+LEAVE_OUT = 0.9  # a line still less clear than this after the retakes is not shipped; the game shows only its pop-up
 MOOD = {
     'thash': 'angry', 'chotash': 'angry', 'khaThappor': 'angry', 'kemonLage': 'tease', 'abarMar': 'angry', 'arektaNe': 'angry',
     'joreMar': 'angry', 'bapReBap': 'shock', 'oreMaRe': 'shock', 'datGelo': 'shock', 'kanGorom': 'happy', 'seiMair': 'happy',
@@ -145,10 +146,11 @@ def pack():
         sprite, table[voice] = [gap], {}
         for key, text in LINES.items():
             t, x = best_take(voice, key)
+            if t['score'] < LEAVE_OUT:
+                print(f"left out {t['score']:.2f} | {voice} | {key} | {text} | {t['heard']}")
+                continue
             table[voice][key] = [round(sum(map(len, sprite)) / RATE, 3), round(len(x) / RATE, 3)]
             sprite += [x, gap]
-            if t['score'] < 0.9:
-                print(f"weak {t['score']:.2f} | {voice} | {key} | {text} | {t['heard']}")
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame',
                         '-b:a', '64k', '-map_metadata', '-1', str(OUT / f'{voice}.mp3')], input=np.concatenate(sprite).astype('<f4').tobytes(), check=True)
     (OUT / 'clips.json').write_text(json.dumps(table, indent=1) + '\n')

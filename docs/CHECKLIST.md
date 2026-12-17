@@ -105,12 +105,13 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 
 ## Bangla lines 2026-12-17
 - ✅ **Pop-ups, callouts and round results** in Bangla, with a bundled Bangla font. Menus, the countdown and the "SLAP!" start banner stay in English.
-- ⬜ **Voice lines (recordings not added yet):** the player and the Voice setting are built; 30 lines in two male and two female voices are being recorded. Until the files are added the game shows pop-ups only. See `docs/systems/03-bangla-lines.md` for the list, credits and how to add more.
+- ✅ **Voice lines:** 112 clips across two male and two female voices, matched to the pop-ups and to each character's Voice setting. Eight clips were still mispronounced after the retakes and are left out (pop-up only). See `docs/systems/03-bangla-lines.md` for the list, credits and how to add more.
 - ✅ **Fixed:** a line without a voice clip used to silence the slap sound and stop later effects. Effects, sound and HUD now fail separately.
 
 ## Names, voices and audience 2026-12-18
 - ✅ **Bangladeshi default names** for the five built-in characters. Characters saved under an old default name are renamed; names a player typed are kept.
-- ⬜ **Voice setting** (male or female) in the creator, sent to the other player online. Built, but hidden until the recordings are added.
-- ✅ **Randomize** picks a new name and look that go together.
+- ✅ **Voice setting** (male or female) in the creator, sent to the other player online.
+- ⬜ **Voices not judged by ear:** they are synthetic and were checked by a speech recogniser, not a person.
+- ✅ **Randomize** picks a new name, voice and look that go together.
 - ✅ **Audience:** cartoon spectators with faces, hair, headscarves and caps, Bangladesh flags and Bangla signs. They clap and sway, jump up for big slaps and go wild on a K.O., with camera flashes (left out under reduced motion). Fewer and simpler spectators on Low graphics.
 - ⬜ Audience frame rate is untested on real phones.

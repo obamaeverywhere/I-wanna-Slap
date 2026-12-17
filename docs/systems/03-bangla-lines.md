@@ -2,7 +2,13 @@
 
 Fighters shout funny one-liners in informal Bangladeshi Bangla. The pop-up and the voice always use the same line.
 
-**Status 2026-12-18:** the recordings are not in the game yet, so only pop-ups show. Voices and the creator's Voice setting switch on by themselves once `pack` has written the files.
+**Left out 2026-12-18** (still unclear after the retakes, so only the pop-up shows):
+
+| Voice | Lines |
+| --- | --- |
+| `maleA` | বাপরে বাপ!, ওরে মা রে!, আয় আয়, কাছে আয়! |
+| `femaleA` | খা থাপ্পড়!, ওরে মা রে!, দাঁত গেল রে!, আয় আয়, কাছে আয়! |
+| `femaleB` | বাপরে বাপ! |
 
 | Moment | Where it shows | Who says it |
 | --- | --- | --- |
@@ -33,7 +39,7 @@ Online, each player's browser picks its own lines, so two players can see differ
    python tools/bangla-voice/build.py record models work femaleA 1 2    # two takes of every line
    python tools/bangla-voice/build.py retake models work femaleA 4      # repeats unclear lines, up to 4 rounds
    ```
-   Then `python tools/bangla-voice/build.py pack models work` keeps the clearest takes and writes the game files. Packing needs takes for every line in all four voices.
+   Then `python tools/bangla-voice/build.py pack models work` keeps the clearest takes, leaves out lines scoring under 0.9, and writes the game files. Packing needs takes for every line in all four voices.
 
 To use real human recordings instead, replace the MP3 files and the times in `clips.json`.
 
