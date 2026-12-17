@@ -157,7 +157,7 @@ export class RoomManager {
     this.hooks = opts.hooks
     this.graceMs = opts.graceSeconds * 1000
     this.idleTtlMs = opts.idleTtlSeconds * 1000
-    this.maxRooms = opts.maxRooms ?? 5000
+    this.maxRooms = opts.maxRooms ?? 300
     this.now = opts.now ?? (() => performance.now())
     this.randomInt = opts.randomInt ?? ((max) => randomInt(max))
     this.randomSeed = opts.randomSeed ?? (() => randomBytes(4).readUInt32LE(0))

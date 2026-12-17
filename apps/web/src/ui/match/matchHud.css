@@ -303,3 +303,10 @@
   .hbar.is-low .hbar__fill, .banner--ko .banner__big, .banner__inner { animation-duration: 0.01s !important; }
   .banner--count, .banner--go { animation: none; }
 }
+
+/* ---------------- Bangla lettering ---------------- */
+/* No letter-spacing: it would break the headline that joins Bangla letters. */
+.callout:lang(bn), .banner__inner:lang(bn) .banner__big, .banner__inner:lang(bn) .banner__small {
+  font-family: var(--bangla); font-weight: 800; letter-spacing: 0; text-transform: none; line-height: 1.15;
+}
+.banner__inner:lang(bn) .banner__big { font-size: clamp(54px, 9vw, 126px); }

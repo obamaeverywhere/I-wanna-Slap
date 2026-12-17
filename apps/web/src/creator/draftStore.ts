@@ -30,8 +30,8 @@ interface CreatorDraftState {
   setAccessory: (acc: Accessory, on: boolean) => void
   /** Clears every accessory in `slot` (e.g. "no hat"). */
   clearAccessories: (slot: readonly Accessory[]) => void
-  /** Replaces the whole look (randomize, presets); keeps the draft's name unless `keepName` is false. */
-  replace: (a: CharacterAppearance, keepName?: boolean) => void
+  /** Replaces the whole character, name included (randomize, presets); only the id stays. */
+  replace: (a: CharacterAppearance) => void
   reset: () => void
   setExpression: (e: Expression) => void
   setYaw: (yaw: number) => void
@@ -59,8 +59,7 @@ export const useCreatorDraft = create<CreatorDraftState>()((set, get) => ({
     }),
   clearAccessories: (slot) =>
     set((s) => (s.draft ? { draft: { ...s.draft, accessories: s.draft.accessories.filter((x) => !slot.includes(x)) } } : s)),
-  replace: (a, keepName = true) =>
-    set((s) => (s.draft ? { draft: { ...a, id: s.draft.id, displayName: keepName ? s.draft.displayName : a.displayName } } : s)),
+  replace: (a) => set((s) => (s.draft ? { draft: { ...a, id: s.draft.id } } : s)),
   reset: () => set((s) => ({ draft: s.original })),
   setExpression: (expression) => set({ expression }),
   setYaw: (yaw) => set({ yaw }),

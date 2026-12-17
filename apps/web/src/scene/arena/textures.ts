@@ -5,7 +5,7 @@ import { CanvasTexture, SRGBColorSpace } from 'three'
  * no external image assets and has nothing to license.
  */
 
-function makeCanvas(w: number, h: number) {
+export function makeCanvas(w: number, h: number) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
@@ -14,7 +14,7 @@ function makeCanvas(w: number, h: number) {
   return { c, ctx }
 }
 
-function finish(c: HTMLCanvasElement) {
+export function finish(c: HTMLCanvasElement) {
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
   t.anisotropy = 8

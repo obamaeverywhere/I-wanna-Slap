@@ -59,11 +59,13 @@ export function AudioDirector() {
     const offReady = onAudioReady(() => {
       const a = getAudio()
       if (!a) return
-      const d = new SoundDirector(a.ctx, a.chain)
+      const d = new SoundDirector(a.ctx, a.chain, (i) => useGameStore.getState().fighters[i].voice)
       director.current = d
+      d.voice.prepare()
       d.crowd.setLevel(crowdLevelFor(useGameStore.getState().phase), 2)
       offPhase = useGameStore.subscribe((s, prev) => {
         if (s.phase !== prev.phase) d.crowd.setLevel(crowdLevelFor(s.phase), 1.2)
+        if (s.fighters !== prev.fighters) d.voice.prepare()
       })
       offEvents = onMatchEvent((e) => d.onEvent(e))
     })

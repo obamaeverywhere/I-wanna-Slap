@@ -2,9 +2,11 @@
  * Character creator UI (phase 'creator'): manual editing + photo-assisted colour suggestions.
  * Edits go to a draft (draftStore) that the 3D preview renders live; "Save & back" persists it.
  */
+import { HAS_VOICES } from '../audio/voice'
 import { lazy, Suspense, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import {
   ACCESSORY_SLOTS,
+  APPEARANCE_DEFAULTS,
   BOTTOM_STYLES,
   BROW_STYLES,
   DISPLAY_NAME_MAX,
@@ -136,7 +138,7 @@ export function CreatorScreen() {
           <div>
             <p className="cr-kicker">Character creator</p>
             <h2 id={`${idBase}-title`} ref={headingRef} tabIndex={-1} className="cr-title">
-              {draft.displayName.trim() || 'Slapper'}
+              {draft.displayName.trim() || APPEARANCE_DEFAULTS.displayName}
             </h2>
           </div>
           <button className="cr-btn cr-btn--photo" onClick={() => setPhotoOpen(true)} title="Pick skin, hair and eye colours from a photo (stays on your device)">
@@ -175,7 +177,7 @@ export function CreatorScreen() {
           {tab === 'Hair' && <HairTab a={draft} />}
           {tab === 'Outfit' && <OutfitTab a={draft} />}
           {tab === 'Extras' && <ExtrasTab a={draft} />}
-          {tab === 'Name' && <NameTab a={draft} onPreset={(p) => replace(p, false)} />}
+          {tab === 'Name' && <NameTab a={draft} onPreset={(p) => replace(p)} />}
         </div>
 
         {notice && (
@@ -325,6 +327,19 @@ function BodyTab({ a }: { a: CharacterAppearance }) {
           onChange={(handedness) => update({ handedness })}
         />
       </Section>
+      {HAS_VOICES && (
+        <Section title="Voice">
+          <Chips
+            name="voice"
+            options={[
+              { id: 'male', label: 'Male' },
+              { id: 'female', label: 'Female' },
+            ]}
+            value={a.voice}
+            onChange={(voice) => update({ voice })}
+          />
+        </Section>
+      )}
     </>
   )
 }
@@ -433,7 +448,7 @@ function NameTab({ a, onPreset }: { a: CharacterAppearance; onPreset: (p: Charac
             onBlur={(e) => update({ displayName: sanitizeAppearance({ displayName: e.currentTarget.value })!.displayName })}
             aria-describedby={`${id}-count`}
           />
-          <button className="cr-btn" onClick={() => update({ displayName: randomName() })}>
+          <button className="cr-btn" onClick={() => update({ displayName: randomName(useCreatorDraft.getState().draft?.voice ?? 'male') })}>
             Random
           </button>
         </div>

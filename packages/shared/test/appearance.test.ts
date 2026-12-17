@@ -36,6 +36,7 @@ const full = (): CharacterAppearance => ({
   accessories: ['cap', 'glasses', 'beard'],
   proportions: { height: 1, headSize: 1.1, bodyWidth: 1, armLength: 1 },
   handedness: 'left',
+  voice: 'female',
 })
 
 describe('sanitizeAppearance: shape', () => {
@@ -65,6 +66,16 @@ describe('sanitizeAppearance: shape', () => {
     expect(a.bottomStyle).toBe('shorts')
     expect(a.browStyle).toBe('classic')
     expect(a.hairStyle).toBe('afro')
+  })
+
+  it('gives characters saved before voices existed a sensible voice, and keeps an explicit choice', () => {
+    for (const p of PRESET_ROSTER) {
+      const legacy = { ...p } as Partial<CharacterAppearance>
+      delete legacy.voice
+      expect(sanitizeAppearance(legacy)!.voice).toBe(p.voice)
+    }
+    expect(sanitizeAppearance({ ...full(), accessories: ['beard'], voice: 'female' })!.voice).toBe('female')
+    expect(sanitizeAppearance({ voice: 'robot' })!.voice).toBe('male')
   })
 
   it('round-trips a valid appearance unchanged', () => {
@@ -213,8 +224,8 @@ describe('field sanitizers', () => {
 
   it('cleans display names', () => {
     expect(sanitizeDisplayName('  Max\u0000\u202e  <b>Power</b>\n ')).toBe('Max bPower/b')
-    expect(sanitizeDisplayName('\u200b\u200b')).toBe('Slapper')
-    expect(sanitizeDisplayName(123)).toBe('Slapper')
+    expect(sanitizeDisplayName('\u200b\u200b')).toBe('Palowan')
+    expect(sanitizeDisplayName(123)).toBe('Palowan')
     // Never splits a surrogate pair.
     const emoji = sanitizeDisplayName('\u{1F44B}'.repeat(40))
     expect(Array.from(emoji).length).toBe(DISPLAY_NAME_MAX)

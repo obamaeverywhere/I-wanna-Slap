@@ -6,13 +6,12 @@
 import {
   ACCESSORIES,
   BOTTOM_STYLES,
-  BROW_STYLES,
   conflictingAccessories,
   FACE_SHAPES,
-  HAIR_STYLES,
   PROPORTION_RANGES,
   sanitizeAccessories,
   TOP_STYLES,
+  VOICES,
   type Accessory,
   type BodyProportions,
   type BottomStyle,
@@ -21,6 +20,7 @@ import {
   type FaceShape,
   type HairStyle,
   type TopStyle,
+  type Voice,
 } from '@slap/shared'
 
 export const FACE_LABELS: Record<FaceShape, string> = { round: 'Round', oval: 'Oval', square: 'Square', heart: 'Heart', long: 'Long' }
@@ -129,15 +129,47 @@ export const OUTFIT_COLORS = [
 const pickOne = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)]
 const randIn = ([lo, hi]: readonly [number, number]) => Math.round((lo + Math.random() * (hi - lo)) * 100) / 100
 
-const FIRST = ['Slappy', 'Big', 'Lil', 'Captain', 'Madame', 'Sir', 'Duchess', 'Rocky', 'Turbo', 'Mega', 'Dizzy', 'Smacky']
-const LAST = ['McPalm', 'Wallop', 'Backhand', 'Thwack', 'Fivefingers', 'Smackerel', 'Openhand', 'Slapstick', 'Whapper', 'Kerpow']
-
-export function randomName(): string {
-  return `${pickOne(FIRST)} ${pickOne(LAST)}`.slice(0, 20)
+const NAMES: Record<Voice, { first: readonly string[]; last: readonly string[] }> = {
+  male: {
+    first: ['Abul', 'Kuddus', 'Mokhles', 'Boltu', 'Gedu', 'Jobbar', 'Rofiq', 'Hablu', 'Shamsu', 'Motaleb', 'Bablu', 'Selim'],
+    last: ['Mia', 'Bhai', 'Ali', 'Sheikh', 'Uddin', 'Mama', 'Chacha', 'Ostad', 'Palowan'],
+  },
+  female: {
+    first: ['Jorina', 'Moyna', 'Kulsum', 'Rohima', 'Shefali', 'Bilkis', 'Putul', 'Tuni', 'Chompa', 'Morjina'],
+    last: ['Begum', 'Akter', 'Khatun', 'Khala', 'Apa', 'Bibi', 'Sultana', 'Rani'],
+  },
 }
 
-/** Picks a random, valid look. Keeps the name and id. */
+/** A random Bangladeshi name that goes with the character's voice. */
+export function randomName(voice: Voice): string {
+  return `${pickOne(NAMES[voice].first)} ${pickOne(NAMES[voice].last)}`.slice(0, 20)
+}
+
+/**
+ * What Randomize draws from, so a random character reads clearly as a man or a woman and the name fits.
+ * Only for Randomize: players can still combine anything by hand.
+ */
+const RANDOM_LOOKS: Record<Voice, { hair: readonly HairStyle[]; brows: readonly BrowStyle[]; bottoms: readonly BottomStyle[]; never: readonly Accessory[]; bodyWidth: readonly [number, number] }> = {
+  male: {
+    hair: ['spiky', 'mohawk', 'bald', 'buzz', 'afro', 'curly', 'quiff'],
+    brows: ['classic', 'thick'],
+    bottoms: ['shorts', 'trackPants'],
+    never: ['hoopEarrings'],
+    bodyWidth: [1, PROPORTION_RANGES.bodyWidth[1]],
+  },
+  female: {
+    hair: ['bun', 'bob', 'ponytail', 'long'],
+    brows: ['classic', 'thin'],
+    bottoms: BOTTOM_STYLES,
+    never: ['beard', 'mustache'],
+    bodyWidth: [PROPORTION_RANGES.bodyWidth[0], 1.05],
+  },
+}
+
+/** Picks a random, valid character: look, voice and a name to match. Keeps the id. */
 export function randomizeAppearance(base: CharacterAppearance): CharacterAppearance {
+  const voice = pickOne(VOICES)
+  const look = RANDOM_LOOKS[voice]
   const top = pickOne(OUTFIT_COLORS).hex
   let bottom = pickOne(OUTFIT_COLORS).hex
   if (bottom === top) bottom = '#24305e'
@@ -147,19 +179,22 @@ export function randomizeAppearance(base: CharacterAppearance): CharacterAppeara
   const count = Math.floor(Math.random() * 4)
   for (let i = 0; i < count; i++) {
     const acc = pickOne(ACCESSORIES)
+    if (look.never.includes(acc)) continue
     if (!accessories.includes(acc) && !conflictingAccessories(acc).some((c) => accessories.includes(c))) accessories.push(acc)
   }
   return {
     ...base,
+    displayName: randomName(voice),
+    voice,
     faceShape: pickOne(FACE_SHAPES),
     skinTone: pickOne(SKIN_TONES).hex,
-    hairStyle: pickOne(HAIR_STYLES),
+    hairStyle: pickOne(look.hair),
     hairColor: Math.random() < 0.75 ? pickOne(HAIR_COLORS.slice(0, 9)).hex : pickOne(HAIR_COLORS).hex,
-    browStyle: pickOne(BROW_STYLES),
+    browStyle: pickOne(look.brows),
     eyeColor: pickOne(EYE_COLORS).hex,
     topStyle: pickOne(TOP_STYLES),
     topColor: top,
-    bottomStyle: pickOne(BOTTOM_STYLES),
+    bottomStyle: pickOne(look.bottoms),
     bottomColor: bottom,
     shoeColor: pickOne(OUTFIT_COLORS).hex,
     accentColor: accent,
@@ -167,7 +202,7 @@ export function randomizeAppearance(base: CharacterAppearance): CharacterAppeara
     proportions: {
       height: randIn(PROPORTION_RANGES.height),
       headSize: randIn(PROPORTION_RANGES.headSize),
-      bodyWidth: randIn(PROPORTION_RANGES.bodyWidth),
+      bodyWidth: randIn(look.bodyWidth),
       armLength: randIn(PROPORTION_RANGES.armLength),
     },
     handedness: Math.random() < 0.8 ? 'right' : 'left',

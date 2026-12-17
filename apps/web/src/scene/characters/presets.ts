@@ -8,7 +8,7 @@ import type { CharacterAppearance } from '@slap/shared'
  */
 export const FIGHTER_MAX: CharacterAppearance = {
   id: 'preset-max',
-  displayName: 'Max Smackowski',
+  displayName: 'Mokhles Mia',
   faceShape: 'square',
   skinTone: '#e8a77c',
   hairStyle: 'spiky',
@@ -24,11 +24,12 @@ export const FIGHTER_MAX: CharacterAppearance = {
   accessories: ['headband', 'mustache'],
   proportions: { height: 1.04, headSize: 1.0, bodyWidth: 1.18, armLength: 1.05 },
   handedness: 'right',
+  voice: 'male',
 }
 
 export const FIGHTER_PATTY: CharacterAppearance = {
   id: 'preset-patty',
-  displayName: 'Patty Palms',
+  displayName: 'Jorina Begum',
   faceShape: 'oval',
   skinTone: '#8d5a3b',
   hairStyle: 'bun',
@@ -44,11 +45,12 @@ export const FIGHTER_PATTY: CharacterAppearance = {
   accessories: ['hoopEarrings'],
   proportions: { height: 0.97, headSize: 1.1, bodyWidth: 0.92, armLength: 1.1 },
   handedness: 'left',
+  voice: 'female',
 }
 
 export const FIGHTER_DUKE: CharacterAppearance = {
   id: 'preset-duke',
-  displayName: 'Duke Wallop',
+  displayName: 'Kuddus Ali',
   faceShape: 'long',
   skinTone: '#5c3a24',
   hairStyle: 'afro',
@@ -64,11 +66,12 @@ export const FIGHTER_DUKE: CharacterAppearance = {
   accessories: ['sunglasses', 'beard', 'sweatbands'],
   proportions: { height: 1.08, headSize: 0.95, bodyWidth: 1.12, armLength: 1.12 },
   handedness: 'right',
+  voice: 'male',
 }
 
 export const FIGHTER_KIKI: CharacterAppearance = {
   id: 'preset-kiki',
-  displayName: 'Kiki Kerslap',
+  displayName: 'Moyna Akter',
   faceShape: 'heart',
   skinTone: '#f3c9a8',
   hairStyle: 'ponytail',
@@ -84,11 +87,12 @@ export const FIGHTER_KIKI: CharacterAppearance = {
   accessories: ['glasses', 'freckles'],
   proportions: { height: 0.93, headSize: 1.15, bodyWidth: 0.9, armLength: 1.0 },
   handedness: 'left',
+  voice: 'female',
 }
 
 export const FIGHTER_BJORN: CharacterAppearance = {
   id: 'preset-bjorn',
-  displayName: 'Bjorn Backhand',
+  displayName: 'Boltu Bhai',
   faceShape: 'round',
   skinTone: '#d99a78',
   hairStyle: 'long',
@@ -104,6 +108,7 @@ export const FIGHTER_BJORN: CharacterAppearance = {
   accessories: ['bandana', 'beard'],
   proportions: { height: 1.1, headSize: 0.92, bodyWidth: 1.25, armLength: 0.95 },
   handedness: 'right',
+  voice: 'male',
 }
 
 /** Built-in fighters used as practice opponents and defaults. */

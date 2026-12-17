@@ -8,10 +8,13 @@
  *  countdown  3/2/1 beeps, 0 = "SLAP!" stinger
  *  ko         gong + crowd roar     roundEnd  bell (delayed after a KO so the gong lands first)
  *  matchEnd   fanfare + roar        taunt     small crowd reaction
+ *  Hits, blocks, dodges, misses, taunts and K.O.s also get a Bangla voice line (voice.ts).
  */
-import { SLAP, TICK_SECONDS, type FighterIndex, type SimEvent } from '@slap/shared'
+import { SLAP, TICK_SECONDS, type FighterIndex, type SimEvent, type Voice } from '@slap/shared'
 import type { MasterChain } from './engine'
 import { Crowd } from './crowd'
+import { lineFor } from '../game/bangla/lines'
+import { VoicePlayer } from './voice'
 import * as S from './synth'
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
@@ -21,12 +24,14 @@ export class SoundDirector {
   private readonly ctx: AudioContext
   private readonly sfx: AudioNode
   private readonly windups: [S.Voice | null, S.Voice | null] = [null, null]
+  readonly voice: VoicePlayer
   private lastKoAt = -10
 
-  constructor(ctx: AudioContext, chain: MasterChain) {
+  constructor(ctx: AudioContext, chain: MasterChain, voiceOf: (i: FighterIndex) => Voice) {
     this.ctx = ctx
     this.sfx = chain.sfx
     this.crowd = new Crowd(ctx, chain.ambience)
+    this.voice = new VoicePlayer(ctx, chain.sfx, voiceOf)
   }
 
   onEvent(e: SimEvent): void {
@@ -98,6 +103,8 @@ export class SoundDirector {
         this.crowd.roar(t + 0.2)
         break
     }
+    const line = lineFor(e)
+    if (line) this.voice.say(line)
   }
 
   uiClick(): void {
@@ -111,6 +118,7 @@ export class SoundDirector {
   dispose(): void {
     this.cutWindup(0, this.ctx.currentTime)
     this.cutWindup(1, this.ctx.currentTime)
+    this.voice.stop()
     this.crowd.dispose()
   }
 

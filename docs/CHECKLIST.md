@@ -92,3 +92,25 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ **Custom bot name** on the main menu, saved in the browser.
 - ⬜ **Real phones:** thumb comfort, frame rate and the pause when a new outfit is first built are untested on hardware.
 - ⬜ **Known visual nits:** thick brows can poke through a cap brim, a faint elbow line up close, an afro with a headband looks pinched, close-range flips can overlap the rival's head.
+
+## Security pass 2026-12-17
+- ✅ **Per-player limits on Render:** the server reads Cloudflare's client-IP header there, so one player can no longer use up everyone's room attempts.
+- ✅ **Connection limits:** 30 per address, 600 in total, 300 rooms. Before this, one address opened 600 connections unchallenged.
+- ✅ **Flood cut-off:** flooding connections are closed. Three flooders went from 49% of a core to 1% in a local test.
+- ✅ **Random state hidden** from match snapshots.
+- ✅ **Malformed invite links** show the "Broken invite link" message instead of a blank page.
+- ✅ Checked with no problem found: `npm audit`, secrets in git history, foreign origins, malformed payloads, appearance validation, photo handling (stays on the device).
+- ⬜ **Large distributed attacks** and deliberate use of the monthly data allowance cannot be fully stopped on a free plan.
+- ⬜ No Content-Security-Policy yet (extra hardening; no script-injection hole was found).
+
+## Bangla lines 2026-12-17
+- ✅ **Pop-ups, callouts and round results** in Bangla, with a bundled Bangla font. Menus, the countdown and the "SLAP!" start banner stay in English.
+- ⬜ **Voice lines (recordings not added yet):** the player and the Voice setting are built; 30 lines in two male and two female voices are being recorded. Until the files are added the game shows pop-ups only. See `docs/systems/03-bangla-lines.md` for the list, credits and how to add more.
+- ✅ **Fixed:** a line without a voice clip used to silence the slap sound and stop later effects. Effects, sound and HUD now fail separately.
+
+## Names, voices and audience 2026-12-18
+- ✅ **Bangladeshi default names** for the five built-in characters. Characters saved under an old default name are renamed; names a player typed are kept.
+- ⬜ **Voice setting** (male or female) in the creator, sent to the other player online. Built, but hidden until the recordings are added.
+- ✅ **Randomize** picks a new name and look that go together.
+- ✅ **Audience:** cartoon spectators with faces, hair, headscarves and caps, Bangladesh flags and Bangla signs. They clap and sway, jump up for big slaps and go wild on a K.O., with camera flashes (left out under reduced motion). Fewer and simpler spectators on Low graphics.
+- ⬜ Audience frame rate is untested on real phones.

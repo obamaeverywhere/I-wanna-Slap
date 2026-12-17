@@ -20,7 +20,7 @@ Renders the arena with two idle fighters, a cinematic camera and the title menu.
 - `rig.ts`: bone names, ref creation and rest-pose dimensions.
 - `ProceduralCharacter.tsx`: skins one sculpted mesh (see `parts/`) to the named bone groups. Materials are created per character and disposed on unmount.
 - `idleAnimation.ts`: a pure per-frame function `updateIdle(bones, state, t, dt, handedness, expression)`. The knee angle is solved from the hip drop, `acos((L - drop) / L)`, so the feet stay planted while the body bounces.
-- `presets.ts`: Max Smackowski and Patty Palms (temporary stand-ins).
+- `presets.ts`: the built-in fighters, with Bangladeshi names.
 
 ## Camera
 - `shots.ts`: menu orbit parameters and the `wide` / `p1` / `p2` shots.
@@ -34,3 +34,9 @@ Renders the arena with two idle fighters, a cinematic camera and the title menu.
 ## Verification performed
 See the Milestone 1 "Verified" entry in [CHECKLIST.md](../CHECKLIST.md). It was run on the production build in headless Firefox and covers every button, every shortcut, a pixel-diff check that the idle animation moves, and both desktop and phone viewports.
 Not yet done: profiling on real devices (headless FPS is vsync-capped at 60 and says nothing about real hardware).
+
+## Audience (2026-12-18)
+- `scene/arena/Crowd.tsx` seats the spectators and turns match events into one "excitement" value (0 to 1) that rises fast and settles slowly.
+- `crowd/fanGeometry.ts` is one spectator as a single merged shape. Hairstyles a spectator does not have are folded away in the shader, so everyone shares one draw call.
+- `crowd/crowdMaterial.ts` does all movement on the graphics card: clapping, cheering, jumping, waving.
+- `crowd/propTextures.ts` draws the Bangla signs and the flag. To add a sign, add a line to `SIGNS`.

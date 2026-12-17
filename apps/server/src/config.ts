@@ -13,7 +13,12 @@ export interface ServerConfig {
   roomAttemptsPerMinute: number
   /** Number of trusted reverse proxies in front of the server (0 = use the socket address). */
   trustProxy: number
+  /** Header holding the real client IP, set by the host's edge (null = not used). */
+  clientIpHeader: string | null
   maxRooms: number
+  /** Open connections allowed in total and per client IP. */
+  maxConnections: number
+  maxConnectionsPerIp: number
 }
 
 function int(v: string | undefined, fallback: number, min: number, max: number): number {
@@ -39,6 +44,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     idleTtlSeconds: int(env.ROOM_IDLE_TTL_SECONDS, 30 * 60, 10, 24 * 3600),
     roomAttemptsPerMinute: int(env.ROOM_ATTEMPTS_PER_MINUTE, 10, 1, 10_000),
     trustProxy: int(env.TRUST_PROXY, 0, 0, 10),
-    maxRooms: int(env.MAX_ROOMS, 5000, 1, 1_000_000),
+    // Render sits behind Cloudflare, which always overwrites this header, so players cannot forge it.
+    // Render's own X-Forwarded-For ends with a proxy address, which would lump all players together.
+    clientIpHeader: env.CLIENT_IP_HEADER?.trim().toLowerCase() || (env.RENDER === 'true' ? 'cf-connecting-ip' : null),
+    maxRooms: int(env.MAX_ROOMS, 300, 1, 1_000_000),
+    maxConnections: int(env.MAX_CONNECTIONS, 600, 2, 1_000_000),
+    maxConnectionsPerIp: int(env.MAX_CONNECTIONS_PER_IP, 30, 2, 1_000_000),
   }
 }

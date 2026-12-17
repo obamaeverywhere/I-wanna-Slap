@@ -1,6 +1,19 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+/**
+ * The audience: cartoon spectators with faces, hair, headscarves and caps, some waving Bangladesh flags or
+ * holding Bangla signs. They clap and sway between exchanges, jump up for big slaps and go wild on a K.O.
+ *
+ * Three instanced draw calls (fans, signs, flags) plus camera flashes. Placement is fixed; everything that
+ * moves does so in the shaders (crowd/crowdMaterial.ts).
+ */
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Color, Object3D, type InstancedMesh } from 'three'
+import { AdditiveBlending, BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Object3D, PlaneGeometry, Points, ShaderMaterial, type Material } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { onMatchEvent } from '../../game/matchView'
+import { prefersReducedMotion } from '../camera/cameraFx'
+import { createFanGeometry, LOOK } from './crowd/fanGeometry'
+import { createCrowdUniforms, createFanMaterial, createPropMaterial, LOOKS_WITH_WEIGHT, POSE, type CrowdUniforms } from './crowd/crowdMaterial'
+import { createFlagTexture, createSignTexture, FLAG_CLOTH_U, SIGNS } from './crowd/propTextures'
 
 /** Seating layout shared by the stands geometry and the crowd placement. */
 export const STANDS = {
@@ -17,92 +30,218 @@ interface Fan {
   y: number
   z: number
   yaw: number
-  phase: number
-  speed: number
-  hype: number
   scale: number
+  /** phase, speed, resting bounce, excitement needed to get up (see crowdMaterial). */
+  anim: [number, number, number, number]
+  look: number
+  pose: number
 }
 
-const PALETTE = ['#ff5a3c', '#38e1ff', '#ffd23f', '#ff3d9a', '#7c5cff', '#1fb5a3', '#f4f1ea', '#ff7a3d']
-const SKIN = ['#f1c7a5', '#e0a47a', '#b77b52', '#8d5a3b', '#5e3a26']
+const CLOTHES = ['#ff5a3c', '#38e1ff', '#ffd23f', '#ff3d9a', '#7c5cff', '#1fb5a3', '#f4f1ea', '#ff7a3d', '#0b8a5f', '#d9243d']
+const SKIN = ['#e8b48c', '#d09468', '#b77b52', '#a06a44', '#8d5a3b', '#6e4630']
+const HAIR = ['#17100e', '#17100e', '#2a1a14', '#3a2418', '#8a8a8a']
+/** The stands are dimmed so the fighters stay the brightest thing on screen. */
+const DIM = { clothes: 0.42, skin: 0.5, hair: 0.6 }
 
-/**
- * Stylised crowd: two instanced meshes (bodies + heads), one draw call each.
- * Fans bounce with individual rhythm. Matrices are updated in place each frame.
- */
-export function Crowd({ density = 1 }: { density?: number }) {
-  const bodies = useRef<InstancedMesh>(null)
-  const heads = useRef<InstancedMesh>(null)
+const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!
 
-  const fans = useMemo<Fan[]>(() => {
-    const list: Fan[] = []
-    const spacing = 0.62 / Math.sqrt(density)
-    for (const tier of STANDS.tiers) {
-      const r = tier.r + STANDS.depth * 0.55
-      const count = Math.floor((STANDS.arcLength * r) / spacing)
-      for (let i = 0; i < count; i++) {
-        if (Math.random() < 0.08) continue // empty seats look more natural
-        const a = STANDS.arcStart + ((i + 0.5 + (Math.random() - 0.5) * 0.4) / count) * STANDS.arcLength
-        const x = Math.cos(a) * r
-        const z = -Math.sin(a) * r
-        list.push({
-          x,
-          y: tier.y,
-          z,
-          yaw: Math.atan2(-x, -z), // face the stage centre
-          phase: Math.random() * Math.PI * 2,
-          speed: 5 + Math.random() * 4,
-          hype: Math.random() < 0.35 ? 0.18 + Math.random() * 0.12 : 0.03,
-          scale: 0.85 + Math.random() * 0.3,
-        })
+function pickLook(): number {
+  let r = Math.random()
+  for (const [look, weight] of LOOKS_WITH_WEIGHT) if ((r -= weight) < 0) return look
+  return LOOK.short
+}
+
+function seatFans(density: number): Fan[] {
+  const list: Fan[] = []
+  const spacing = 0.62 / Math.sqrt(density)
+  STANDS.tiers.forEach((tier, row) => {
+    const r = tier.r + STANDS.depth * 0.55
+    const count = Math.floor((STANDS.arcLength * r) / spacing)
+    let sinceProp = 3
+    for (let i = 0; i < count; i++) {
+      if (Math.random() < 0.06) continue // a few empty seats look more natural
+      const a = STANDS.arcStart + ((i + 0.5 + (Math.random() - 0.5) * 0.35) / count) * STANDS.arcLength
+      const x = Math.cos(a) * r
+      const z = -Math.sin(a) * r
+      // Props are spaced out and never in the front row, where they would sit right behind the fighters.
+      let pose: number = Math.random() < 0.45 ? POSE.clap : Math.random() < 0.2 ? POSE.cheer : POSE.calm
+      sinceProp++
+      if (row > 0 && sinceProp > 3 && Math.random() < 0.3) {
+        pose = Math.random() < 0.5 ? POSE.sign : POSE.flag
+        sinceProp = 0
       }
+      list.push({
+        x,
+        y: tier.y,
+        z,
+        yaw: Math.atan2(-x, -z), // face the stage centre
+        scale: 0.88 + Math.random() * 0.24,
+        anim: [Math.random() * Math.PI * 2, 5 + Math.random() * 4, pose === POSE.cheer ? 0.1 + Math.random() * 0.08 : 0.015, 0.12 + Math.random() * 0.6],
+        look: pickLook(),
+        pose,
+      })
     }
-    return list
-  }, [density])
+  })
+  return list
+}
 
-  useLayoutEffect(() => {
-    const c = new Color()
-    fans.forEach((_, i) => {
-      bodies.current?.setColorAt(i, c.set(PALETTE[(Math.random() * PALETTE.length) | 0]).multiplyScalar(0.4))
-      heads.current?.setColorAt(i, c.set(SKIN[(Math.random() * SKIN.length) | 0]).multiplyScalar(0.55))
-    })
-    if (bodies.current?.instanceColor) bodies.current.instanceColor.needsUpdate = true
-    if (heads.current?.instanceColor) heads.current.instanceColor.needsUpdate = true
-  }, [fans])
+/** Builds one instanced mesh for the given fans, with the shared per-fan attributes filled in. */
+function instanced(geometry: BufferGeometry, material: Material, fans: Fan[]): InstancedMesh {
+  const mesh = new InstancedMesh(geometry, material, fans.length)
+  const o = new Object3D()
+  const anim = new Float32Array(fans.length * 4)
+  fans.forEach((f, i) => {
+    o.position.set(f.x, f.y, f.z)
+    o.rotation.set(0, f.yaw, 0)
+    o.scale.setScalar(f.scale)
+    o.updateMatrix()
+    mesh.setMatrixAt(i, o.matrix)
+    anim.set(f.anim, i * 4)
+  })
+  geometry.setAttribute('iAnim', new InstancedBufferAttribute(anim, 4))
+  mesh.frustumCulled = false
+  mesh.matrixAutoUpdate = false
+  return mesh
+}
 
-  const dummy = useMemo(() => new Object3D(), [])
+function buildFans(fans: Fan[], u: CrowdUniforms, detail: number): InstancedMesh {
+  const g = createFanGeometry(detail)
+  const c = new Color()
+  const colours = (choose: (f: Fan) => string, dim: number) => {
+    const data = new Float32Array(fans.length * 3)
+    fans.forEach((f, i) => c.set(choose(f)).multiplyScalar(dim * (0.85 + Math.random() * 0.3)).toArray(data, i * 3))
+    return new InstancedBufferAttribute(data, 3)
+  }
+  g.setAttribute('iSkin', colours(() => pick(SKIN), DIM.skin))
+  g.setAttribute('iShirt', colours(() => pick(CLOTHES), DIM.clothes))
+  g.setAttribute('iHair', colours((f) => (f.look === LOOK.scarf || f.look === LOOK.cap ? pick(CLOTHES) : pick(HAIR)), DIM.hair))
+  g.setAttribute('iStyle', new InstancedBufferAttribute(new Float32Array(fans.flatMap((f) => [f.look, f.pose])), 2))
+  return instanced(g, createFanMaterial(u), fans)
+}
 
-  useFrame(({ clock }) => {
-    const b = bodies.current
-    const h = heads.current
-    if (!b || !h) return
-    const t = clock.elapsedTime
-    for (let i = 0; i < fans.length; i++) {
-      const f = fans[i]
-      const jump = Math.max(0, Math.sin(t * f.speed + f.phase)) * f.hype
-      dummy.position.set(f.x, f.y + 0.42 * f.scale + jump, f.z)
-      dummy.rotation.set(0, f.yaw, 0)
-      dummy.scale.setScalar(f.scale)
-      dummy.updateMatrix()
-      b.setMatrixAt(i, dummy.matrix)
-      dummy.position.y += 0.5 * f.scale
-      dummy.updateMatrix()
-      h.setMatrixAt(i, dummy.matrix)
-    }
-    b.instanceMatrix.needsUpdate = true
-    h.instanceMatrix.needsUpdate = true
+function buildSigns(fans: Fan[], u: CrowdUniforms) {
+  const g: BufferGeometry = new PlaneGeometry(0.72, 0.36)
+  const offset = Math.floor(Math.random() * SIGNS.length)
+  g.setAttribute('iCell', new InstancedBufferAttribute(new Float32Array(fans.map((_, i) => (i + offset) % SIGNS.length)), 1))
+  const map = createSignTexture()
+  const mat = createPropMaterial(u, map, SIGNS.length, false)
+  mat.color.setScalar(0.85)
+  return { mesh: instanced(g, mat, fans), map }
+}
+
+function buildFlags(fans: Fan[], u: CrowdUniforms) {
+  const cloth = new PlaneGeometry(0.5, 0.3, 8, 1).translate(0.25, 0.46, 0)
+  const uv = cloth.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * FLAG_CLOTH_U)
+  const pole = new BoxGeometry(0.022, 0.78, 0.022).translate(-0.01, 0.25, 0)
+  const pv = pole.getAttribute('uv')
+  for (let i = 0; i < pv.count; i++) pv.setX(i, 0.985)
+  const g = mergeGeometries([cloth, pole])
+  cloth.dispose()
+  pole.dispose()
+  if (!g) throw new Error('flag geometry parts do not match')
+  g.setAttribute('iCell', new InstancedBufferAttribute(new Float32Array(fans.length), 1))
+  const map = createFlagTexture()
+  const mat = createPropMaterial(u, map, 1, true)
+  mat.color.setScalar(0.6)
+  return { mesh: instanced(g, mat, fans), map }
+}
+
+/** Phone and camera flashes: rare sparkles that multiply when something big happens. */
+function buildFlashes(fans: Fan[], u: CrowdUniforms): Points {
+  const from = fans.filter((_, i) => i % 3 === 0)
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(from.flatMap((f) => [f.x * 0.985, f.y + 0.85, f.z * 0.985]), 3))
+  g.setAttribute('aSeed', new Float32BufferAttribute(from.map(() => Math.random() * 100), 1))
+  const mat = new ShaderMaterial({
+    uniforms: { ...u },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    vertexShader: /* glsl */ `
+uniform float uTime;
+uniform float uExcite;
+attribute float aSeed;
+varying float vOn;
+float hash( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
+void main() {
+	float slot = uTime * 1.6 + aSeed;
+	float lit = step( 1.0 - 0.008 - 0.22 * uExcite * uExcite, hash( floor( slot ) + aSeed ) );
+	vOn = lit * pow( max( 0.0, 1.0 - fract( slot ) * 5.0 ), 2.0 );
+	vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+	gl_Position = vOn > 0.0 ? projectionMatrix * mv : vec4( 2.0, 2.0, 2.0, 1.0 );
+	gl_PointSize = 420.0 / -mv.z;
+}`,
+    fragmentShader: /* glsl */ `
+varying float vOn;
+void main() {
+	vec2 p = gl_PointCoord * 2.0 - 1.0;
+	float core = max( 0.0, 1.0 - length( p ) );
+	float star = max( 0.0, 1.0 - abs( p.x ) * 14.0 ) * max( 0.0, 1.0 - abs( p.y ) ) + max( 0.0, 1.0 - abs( p.y ) * 14.0 ) * max( 0.0, 1.0 - abs( p.x ) );
+	gl_FragColor = vec4( vec3( 0.9, 0.95, 1.0 ) * ( core * core * core + star * 0.5 ) * vOn, 1.0 );
+}`,
+  })
+  const points = new Points(g, mat)
+  points.frustumCulled = false
+  return points
+}
+
+export function Crowd({ density = 1 }: { density?: number }) {
+  const uniforms = useMemo(createCrowdUniforms, [])
+  const excitement = useRef(0)
+
+  const crowd = useMemo(() => {
+    const fans = seatFans(density)
+    const signs = buildSigns(fans.filter((f) => f.pose === POSE.sign), uniforms)
+    const flags = buildFlags(fans.filter((f) => f.pose === POSE.flag), uniforms)
+    // Flashing lights are left out for people who asked their device for less motion.
+    const flashes = prefersReducedMotion() ? [] : [buildFlashes(fans, uniforms)]
+    return { objects: [buildFans(fans, uniforms, density < 1 ? 0.65 : 1), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
+  }, [density, uniforms])
+
+  useEffect(
+    () => () => {
+      for (const o of crowd.objects) {
+        o.geometry.dispose()
+        ;(o.material as Material).dispose()
+        if (o instanceof InstancedMesh) o.dispose()
+      }
+      for (const t of crowd.textures) t.dispose()
+    },
+    [crowd],
+  )
+
+  useEffect(
+    () =>
+      onMatchEvent((e) => {
+        const cheer = (level: number) => {
+          excitement.current = Math.max(excitement.current, level)
+        }
+        if (e.type === 'hit') cheer((e.power === 'heavy' ? 0.7 : 0.42) + (e.counter ? 0.15 : 0))
+        else if (e.type === 'dodged') cheer(0.35)
+        else if (e.type === 'taunt') cheer(0.3)
+        else if (e.type === 'countdown' && e.value === 0) cheer(0.6)
+        else if (e.type === 'ko') cheer(1.4) // above 1 so the celebration lasts
+        else if (e.type === 'matchEnd') cheer(1.8)
+      }),
+    [],
+  )
+
+  useFrame((_, dt) => {
+    const step = Math.min(dt, 0.1)
+    excitement.current = Math.max(0, excitement.current - step * 0.38)
+    uniforms.uTime.value += step
+    // Rise quickly, settle slowly.
+    const target = Math.min(1, excitement.current)
+    const u = uniforms.uExcite
+    u.value += (target - u.value) * (1 - Math.exp(-step * (target > u.value ? 12 : 4)))
   })
 
   return (
     <group>
-      <instancedMesh key={`b${fans.length}`} ref={bodies} args={[undefined, undefined, fans.length]} frustumCulled={false}>
-        <capsuleGeometry args={[0.2, 0.36, 4, 10]} />
-        <meshStandardMaterial roughness={0.8} />
-      </instancedMesh>
-      <instancedMesh key={`h${fans.length}`} ref={heads} args={[undefined, undefined, fans.length]} frustumCulled={false}>
-        <sphereGeometry args={[0.17, 12, 10]} />
-        <meshStandardMaterial roughness={0.7} />
-      </instancedMesh>
+      {crowd.objects.map((o) => (
+        <primitive key={o.uuid} object={o} />
+      ))}
     </group>
   )
 }

@@ -44,7 +44,8 @@ export function clearSession() {
 export function normalizeRoomCode(input: string): string {
   // A pasted invite link: take its ?room= value.
   const fromUrl = /[?&]room=([^&#\s]+)/i.exec(input)
-  const src = fromUrl ? decodeURIComponent(fromUrl[1] ?? '') : input
+  // Valid codes are plain letters and digits, so no decoding is needed (and a broken %-escape can't throw).
+  const src = fromUrl ? (fromUrl[1] ?? '') : input
   let out = ''
   for (const ch of src.toUpperCase()) {
     if (ROOM_CODE_ALPHABET.includes(ch)) out += ch

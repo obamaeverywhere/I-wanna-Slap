@@ -1,3 +1,15 @@
+/* Baloo Da 2 (Ek Type, SIL OFL 1.1, see assets/fonts/OFL.txt): the same Bangla lettering on every device. */
+@font-face {
+  font-family: 'Baloo Da 2'; font-style: normal; font-weight: 800; font-display: swap;
+  src: url('../assets/fonts/baloo-da-2-bengali-800-normal.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CFA, U+200C-200D, U+20B9, U+25CC;
+}
+@font-face {
+  font-family: 'Baloo Da 2'; font-style: normal; font-weight: 800; font-display: swap;
+  src: url('../assets/fonts/baloo-da-2-latin-800-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+
 :root {
   --ink: #120a1f;
   --cream: #fff3e0;
@@ -6,6 +18,7 @@
   --pink: #ff3d9a;
   --cyan: #38e1ff;
   --display: 'Arial Black', 'Helvetica Neue', Impact, system-ui, sans-serif;
+  --bangla: 'Baloo Da 2', 'Noto Sans Bengali', 'Nirmala UI', 'Kohinoor Bangla', 'Bangla MN', sans-serif;
   --ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
 }

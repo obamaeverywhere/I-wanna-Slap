@@ -40,6 +40,8 @@ export const ACCESSORIES = [
   'sweatbands',
 ] as const
 export const HANDEDNESS = ['left', 'right'] as const
+/** Which set of voice recordings the fighter shouts with. */
+export const VOICES = ['male', 'female'] as const
 
 export type FaceShape = (typeof FACE_SHAPES)[number]
 export type HairStyle = (typeof HAIR_STYLES)[number]
@@ -48,6 +50,7 @@ export type BottomStyle = (typeof BOTTOM_STYLES)[number]
 export type BrowStyle = (typeof BROW_STYLES)[number]
 export type Accessory = (typeof ACCESSORIES)[number]
 export type Handedness = (typeof HANDEDNESS)[number]
+export type Voice = (typeof VOICES)[number]
 
 /**
  * Accessories in the same slot cannot be worn together (one hat, one pair of glasses).
@@ -106,12 +109,13 @@ export interface CharacterAppearance {
   proportions: BodyProportions
   /** The slapping hand. */
   handedness: Handedness
+  voice: Voice
 }
 
 /** Defaults used for any missing or invalid field. */
 export const APPEARANCE_DEFAULTS: Readonly<Omit<CharacterAppearance, 'accessories' | 'proportions'>> = {
   id: 'custom',
-  displayName: 'Slapper',
+  displayName: 'Palowan',
   faceShape: 'round',
   skinTone: '#e0a47a',
   hairStyle: 'spiky',
@@ -125,6 +129,7 @@ export const APPEARANCE_DEFAULTS: Readonly<Omit<CharacterAppearance, 'accessorie
   shoeColor: '#f4f1ea',
   accentColor: '#ff4d3d',
   handedness: 'right',
+  voice: 'male',
 }
 
 const HEX6 = /^#[0-9a-fA-F]{6}$/
@@ -194,6 +199,16 @@ export function sanitizeAccessories(v: unknown): Accessory[] {
 }
 
 /**
+ * Starting voice for characters saved before voices existed, guessed from the look. Only a default: the
+ * player can change it in the creator.
+ */
+function legacyVoice(a: { hairStyle: HairStyle; bottomStyle: BottomStyle; accessories: Accessory[] }): Voice {
+  if (a.accessories.includes('beard') || a.accessories.includes('mustache')) return 'male'
+  const styled = a.hairStyle === 'bun' || a.hairStyle === 'bob' || a.hairStyle === 'ponytail'
+  return styled || a.bottomStyle === 'skirt' || a.accessories.includes('hoopEarrings') ? 'female' : APPEARANCE_DEFAULTS.voice
+}
+
+/**
  * Validates untrusted input into a complete appearance, or returns null if it is not an object.
  * Never throws (hostile getters/proxies yield null) and only reads own properties.
  */
@@ -204,7 +219,7 @@ export function sanitizeAppearance(input: unknown): CharacterAppearance | null {
     const D = APPEARANCE_DEFAULTS
     const rawP = own(a, 'proportions')
     const p: object = isPlainObject(rawP) ? rawP : {}
-    return {
+    const clean = {
       id: sanitizeAppearanceId(own(a, 'id')),
       displayName: sanitizeDisplayName(own(a, 'displayName')),
       faceShape: pick(own(a, 'faceShape'), FACE_SHAPES, D.faceShape),
@@ -228,6 +243,7 @@ export function sanitizeAppearance(input: unknown): CharacterAppearance | null {
       },
       handedness: pick(own(a, 'handedness'), HANDEDNESS, D.handedness),
     }
+    return { ...clean, voice: pick(own(a, 'voice'), VOICES, legacyVoice(clean)) }
   } catch {
     return null
   }

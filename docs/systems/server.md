@@ -9,8 +9,9 @@ The server is the authority for online matches. Clients send intents; the server
 | `src/config.ts` | Environment variables and their defaults. |
 | `src/server.ts` | `createSlapServer(opts)` returns `{ port, rooms, close() }`. It provides the HTTP `/health` endpoint, Socket.IO with the Origin allowlist, the per-IP and per-socket limits, the global tick loop and the sweep timer. It maps socket events to `RoomManager` calls and contains no game rules. |
 | `src/rooms.ts` | `RoomManager`, which holds all room, match, intent and reconnect rules. It has no sockets and no timers. The clock and randomness are injectable, and output goes through `RoomHooks`. |
+| `src/clientIp.ts` | Finds the player's address for the per-IP limits. IPv6 is grouped by /64. |
 | `src/rateLimit.ts` | `TokenBucket` and `KeyedRateLimiter`, both with an injectable clock. |
-| `src/__tests__/` | `rooms.test.ts` holds the unit tests and drives a full match synchronously. `server.test.ts` runs real Socket.IO clients against port 0. |
+| `src/__tests__/` | `rooms.test.ts` holds the unit tests and drives a full match synchronously. `security.test.ts` attacks the server: floods, connection hoarding, forged addresses. `server.test.ts` runs real Socket.IO clients against port 0. |
 
 The server runs TypeScript directly with `tsx`, so there is no build step.
 
@@ -60,6 +61,9 @@ The server broadcasts `room:state` on every change. Errors arrive as `{ok:false,
   - **Intents:** `MAX_INTENTS_PER_SECOND` (20/s, burst 20) per seat. Throttled intents are dropped and their seq is not consumed.
   - **Room attempts:** `room:create`, `room:join` and `room:resume` share a limit of `ROOM_ATTEMPTS_PER_MINUTE` per IP (default 10/min). The limit is checked before any validation, which makes room-code and token guessing impractical: with 31^8 possible codes, guesses at 10 per minute are hopeless.
   - **Socket flood guard:** each socket may send 60 events/s in total. Packets beyond that are dropped.
+  - **Flood cut-off:** a connection sending more than 120 packets/s after a burst of 600 is closed. Real play stays far below this.
+  - **Connections:** `MAX_CONNECTIONS_PER_IP` and `MAX_CONNECTIONS`, plus 120 new connections per minute per IP. They are counted on the raw Engine.IO connection, so clients that never join are included.
+- **Hidden random state.** Snapshots are sent with `rng: 0`, so a modified client cannot predict damage rolls.
 - **Payload size.** `maxHttpBufferSize` is 16 KB, so larger packets close the connection.
 - **One seat per socket.** A socket that already holds a seat cannot create or join another room.
 - **Secrets.**
@@ -95,17 +99,20 @@ The server broadcasts `room:state` on every change. Errors arrive as `{ok:false,
 | --- | --- | --- |
 | `PORT` | `3001` | HTTP/Socket.IO port. Render and Railway inject this. On Fly, keep the default and match `internal_port`. |
 | `CLIENT_ORIGINS` | `http://localhost:5173,http://localhost:4173,https://obamaeverywhere.github.io` | A comma-separated list of exact origins, with no path and no trailing slash. |
-| `TRUST_PROXY` | `0` | The number of reverse-proxy hops in front of the server. When it is greater than 0, the client IP for rate limiting is taken from `X-Forwarded-For`, counting that many entries from the right. **On Render, Railway or Fly, set it to the host's hop count, usually `1`.** Verify this per host by logging `X-Forwarded-For` once. If the value is too low (or `0`), every player shares the proxy's IP, and with it a single 10-per-minute bucket. If it is too high, clients can spoof their IP. |
+| `CLIENT_IP_HEADER` | `cf-connecting-ip` on Render (detected from `RENDER=true`), otherwise unset | The header holding the player's real IP. Only name a header that the host's edge always overwrites, or clients can forge it. It takes priority over `TRUST_PROXY`. |
+| `TRUST_PROXY` | `0` | The number of reverse-proxy hops in front of the server, used when `CLIENT_IP_HEADER` is unset or missing. The client IP is then taken from `X-Forwarded-For`, counting that many entries from the right. If the value is too low, every player shares the proxy's IP and its limits. If it is too high, clients can spoof their IP. **Do not rely on it on Render**, where the last entry is a proxy address. |
+| `MAX_CONNECTIONS` | `600` | The cap on open connections in total. |
+| `MAX_CONNECTIONS_PER_IP` | `30` | The cap on open connections per client IP. It is generous because homes, schools and mobile networks share addresses. |
 | `RECONNECT_GRACE_SECONDS` | `30` (the protocol constant) | The reconnect window. |
 | `ROOM_IDLE_TTL_SECONDS` | `1800` | The idle-room expiry. |
 | `ROOM_ATTEMPTS_PER_MINUTE` | `10` | The per-IP limit on create, join and resume attempts. |
-| `MAX_ROOMS` | `5000` | The cap on concurrent rooms. Further creates get `RATE_LIMITED`. |
+| `MAX_ROOMS` | `300` | The cap on concurrent rooms. Further creates get `RATE_LIMITED`. |
 
 ## Local run
 ```bash
 npm install                # once, at the repo root
 npm run dev:server         # tsx watch on :3001
-curl localhost:3001/health # {"ok":true,"rooms":0,"uptime":3}
+curl localhost:3001/health # {"ok":true,"rooms":0,"uptime":3,"ipSource":"socket"}
 npm test -w @slap/server   # about 2 s; tests use port 0
 npm run typecheck -w @slap/server
 ```
@@ -122,12 +129,11 @@ The server keeps rooms in memory and needs long-lived WebSockets, so it must run
 5. Set **Start command** to `npm run start:server`, which runs `tsx src/index.ts` in `apps/server`.
 6. Under **Environment**, set:
    - `CLIENT_ORIGINS=https://obamaeverywhere.github.io`. Add any other front-end origins, comma-separated.
-   - `TRUST_PROXY=1`
    - `NODE_VERSION=24` (the repo needs Node ≥ 20.19).
 
    Do not set `PORT`, because Render injects it.
 7. Set **Health check path** to `/health`.
-8. Deploy. The service URL looks like `https://i-wanna-slap.onrender.com`. Check that `/health` returns `ok`.
+8. Deploy. The service URL looks like `https://i-wanna-slap.onrender.com`. Check that `/health` returns `ok` and `"ipSource":"header"`. If it says `socket`, all players share one set of limits.
 
 Free-tier caveat: Render spins a free service down after about 15 minutes without traffic. The first request then takes 30–60 s to wake it, and a spin-down drops all rooms. For reliable play, use a paid instance.
 

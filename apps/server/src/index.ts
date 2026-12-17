@@ -13,10 +13,13 @@ const server = await createSlapServer({
   idleTtlSeconds: config.idleTtlSeconds,
   roomAttemptsPerMinute: config.roomAttemptsPerMinute,
   trustProxy: config.trustProxy,
+  clientIpHeader: config.clientIpHeader,
   maxRooms: config.maxRooms,
+  maxConnections: config.maxConnections,
+  maxConnectionsPerIp: config.maxConnectionsPerIp,
   log,
 })
-log(`protocol v${PROTOCOL_VERSION}, trustProxy=${config.trustProxy}`)
+log(`protocol v${PROTOCOL_VERSION}, clientIpHeader=${config.clientIpHeader ?? 'none'}, trustProxy=${config.trustProxy}`)
 
 let stopping = false
 async function shutdown(signal: string) {

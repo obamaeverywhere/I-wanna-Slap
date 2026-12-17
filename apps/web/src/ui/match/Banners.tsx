@@ -1,5 +1,6 @@
 /**
- * Center banners (countdown, SLAP!, K.O./TIME/DRAW) and hit callouts (COUNTER!, BLOCKED, DODGED!).
+ * Center banners (countdown, SLAP!, then the round result in Bangla) and Bangla hit callouts (counter,
+ * blocked, dodged).
  * Persistent banners are DERIVED FROM STATE (robust to dropped events, online snapshots and the stub sim);
  * sim events only refine round-end details and drive the transient callouts.
  */
@@ -7,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { COUNTDOWN_SECONDS, ROUNDS_TO_WIN, TICK_RATE, type FighterIndex, type MatchState, type SimEvent } from '@slap/shared'
 import { onMatchEvent, useMatchView } from '../../game/matchView'
 import { useGameStore } from '../../state/gameStore'
+import { LINES, lineFor } from '../../game/bangla/lines'
 
 /** Seconds "SLAP!" stays up after the fight starts. */
 const GO_SECONDS = 0.9
@@ -43,10 +45,13 @@ export function CenterBanner() {
   const names = useGameStore((s) => s.fighters.map((f) => f.displayName).join('\u0000'))
   const localIndex = useMatchView((s) => s.localIndex)
   const [roundEnd, setRoundEnd] = useState<RoundEndInfo | null>(null)
+  /** The line the winner shouts, so the banner matches the voice. */
+  const [koLine, setKoLine] = useState<string>(LINES.khelaShesh)
 
   useEffect(
     () =>
       onMatchEvent((e) => {
+        if (e.type === 'ko') setKoLine(lineFor(e)!.text)
         if (e.type === 'roundEnd') setRoundEnd(e)
         else if (e.type === 'roundStart' || (e.type === 'countdown' && e.value === COUNTDOWN_SECONDS)) setRoundEnd(null)
       }),
@@ -64,6 +69,7 @@ export function CenterBanner() {
   let big: string
   let small: string | null = null
   let tone = ''
+  let lang: 'bn' | undefined
   if (parts[0] === 'cd') {
     small = parts[3] === 'final' ? 'Final round' : `Round ${parts[1]}`
     big = parts[2]!
@@ -72,23 +78,24 @@ export function CenterBanner() {
     big = 'SLAP!'
     tone = 'go'
   } else {
+    lang = 'bn'
     // Prefer the sim's authoritative roundEnd details; fall back to what the state shows.
     const reason = roundEnd?.reason ?? (parts[2] as 'ko' | 'time')
     const winner: FighterIndex | null = roundEnd ? roundEnd.winner : parts[3] === 'none' ? null : (Number(parts[3]) as FighterIndex)
     if (winner === null) {
-      big = reason === 'ko' ? 'DOUBLE K.O.' : 'DRAW'
-      small = reason === 'time' ? 'Time!' : null
+      big = reason === 'ko' ? 'দুইজনই কাইত!' : 'সমান সমান!'
+      small = reason === 'time' ? 'সময় শেষ' : null
       tone = 'draw'
     } else {
-      big = reason === 'ko' ? 'K.O.!' : 'TIME!'
-      small = winner === localIndex ? 'You take the round' : `${nameOf(winner)} takes the round`
+      big = reason === 'ko' ? koLine : 'সময় শেষ!'
+      small = winner === localIndex ? 'এই রাউন্ড তোমার!' : `এই রাউন্ড জিতলো ${nameOf(winner)}`
       tone = reason === 'ko' ? 'ko' : 'time'
     }
   }
 
   return (
     <div className="banner" role="status" aria-live="assertive">
-      <div key={key} className={`banner__inner banner--${tone}`}>
+      <div key={key} className={`banner__inner banner--${tone}`} lang={lang}>
         {small && <span className="banner__small">{small}</span>}
         <span className="banner__big">{big}</span>
       </div>
@@ -130,9 +137,9 @@ export function HitCallouts() {
     }
     const off = onMatchEvent((e) => {
       if (e.type === 'hit') {
-        if (e.counter) add('COUNTER!', e.attacker, 'counter')
-      } else if (e.type === 'blocked') add('BLOCKED', e.defender, 'blocked')
-      else if (e.type === 'dodged') add('DODGED!', e.defender, 'dodged')
+        if (e.counter) add('পাল্টা মাইর!', e.attacker, 'counter')
+      } else if (e.type === 'blocked') add(lineFor(e)!.text, e.defender, 'blocked')
+      else if (e.type === 'dodged') add(lineFor(e)!.text, e.defender, 'dodged')
     })
     return () => {
       off()
@@ -143,7 +150,7 @@ export function HitCallouts() {
   return (
     <div className="callouts" aria-hidden="true">
       {items.map((c) => (
-        <span key={c.id} className={`callout callout--${c.side} callout--${c.tone}`}>
+        <span key={c.id} className={`callout callout--${c.side} callout--${c.tone}`} lang="bn">
           {c.text}
         </span>
       ))}

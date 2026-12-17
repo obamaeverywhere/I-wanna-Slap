@@ -4,10 +4,11 @@
  *
  * Event -> effect map
  *  hit       glow flash, impact ring(s), cartoon stars, spark streaks, sweat/spit droplets, word
- *            (heavy: bigger + KA-POW/THWACK; counter: pink/cyan flair + KRAKK!)
- *  blocked   hex shield flash at the guard, deflected sparks (no word: HUD shows BLOCKED)
- *  dodged    speed lines past the dodger + whoosh puffs (no word: HUD shows DODGED!)
- *  whiff     small air-swish arc in front of the attacker
+ *            (a Bangla line; heavy: bigger; counter: pink/cyan flair)
+ *  blocked   hex shield flash at the guard, deflected sparks (no word: the HUD shows the line)
+ *  dodged    speed lines past the dodger + whoosh puffs (no word: the HUD shows the line)
+ *  whiff     small air-swish arc in front of the attacker, small teasing line
+ *  taunt     the taunt line over the taunter's head
  *  ko        flash + rings + star burst (no word: HUD K.O. banner); dizzy stars orbit the loser's head while 'ko'
  *  matchEnd  confetti cannons from both sides of the stage
  *  (state)   dust puffs at the feet while a fighter slides from knockback
@@ -16,7 +17,8 @@ import { Color, Group, Vector3, type Camera, type Object3D } from 'three'
 import type { FighterIndex, MatchState, SimEvent } from '@slap/shared'
 import { ParticleSystem, createSpec, resetSpec, type ParticleSpec } from './particles'
 import { Shape, createParticleAtlas } from './particleAtlas'
-import { WordPool, type WordId } from './words'
+import { lineFor } from '../../game/bangla/lines'
+import { WORD_STYLES, WordPool } from './words'
 import { FighterAnchors } from './anchors'
 
 /** Pool capacity (allocated once; low tier simply spawns fewer). */
@@ -76,7 +78,7 @@ export class VfxEngine {
   onEvent(e: SimEvent): void {
     switch (e.type) {
       case 'hit':
-        this.hit(e.attacker, e.defender, e.power === 'heavy', e.counter)
+        this.hit(e.attacker, e.defender, e.power === 'heavy', e.counter, lineFor(e)!.text)
         break
       case 'blocked':
         this.blocked(e.attacker, e.defender)
@@ -85,7 +87,10 @@ export class VfxEngine {
         this.dodged(e.attacker, e.defender)
         break
       case 'whiff':
-        this.whiff(e.attacker)
+        this.whiff(e.attacker, lineFor(e)!.text)
+        break
+      case 'taunt':
+        this.taunt(e.fighter, lineFor(e)!.text)
         break
       case 'land':
         this.landing(e.fighter)
@@ -148,7 +153,7 @@ export class VfxEngine {
     return Math.max(1, Math.round(count * this.density))
   }
 
-  private hit(attacker: FighterIndex, defender: FighterIndex, heavy: boolean, counter: boolean): void {
+  private hit(attacker: FighterIndex, defender: FighterIndex, heavy: boolean, counter: boolean, line: string): void {
     const P = this.anchors.cheek(defender, attacker, this.p)
     // Direction the slap travels (from attacker toward defender) on X.
     const dir = Math.sign(this.anchors.fighterX(defender) - this.anchors.fighterX(attacker)) || 1
@@ -232,8 +237,8 @@ export class VfxEngine {
     }
 
     // 6) Comic word, offset up and toward the attacker so it doesn't cover the victim's face.
-    const word: WordId = counter ? 'CRACK' : heavy ? pick(['THWACK', 'KAPOW'] as const) : pick(['SLAP', 'WHAP', 'POP'] as const)
-    this.words.show(word, P.x - dir * 0.35 + rnd(-0.1, 0.1), P.y + 0.62, P.z + 0.3, heavy || counter ? 1.3 : 1.05)
+    const style = counter ? WORD_STYLES.counter : heavy ? WORD_STYLES.heavy : WORD_STYLES.quick
+    this.words.show(line, style, P.x - dir * 0.35 + rnd(-0.1, 0.1), P.y + 0.52, P.z + 0.3, heavy || counter ? 1.6 : 1.3, 1.05)
   }
 
   private blocked(attacker: FighterIndex, defender: FighterIndex): void {
@@ -271,7 +276,7 @@ export class VfxEngine {
       s.color.copy(C.white).multiplyScalar(2.2)
       this.particles.emit(s)
     }
-    // No word here: the HUD shows a BLOCKED callout.
+    // No word here: the HUD shows the line.
   }
 
   private dodged(attacker: FighterIndex, defender: FighterIndex): void {
@@ -309,10 +314,10 @@ export class VfxEngine {
       s.fadeIn = 0.15
       this.particles.emit(s)
     }
-    // No word here: the HUD shows a DODGED! callout.
+    // No word here: the HUD shows the line.
   }
 
-  private whiff(attacker: FighterIndex): void {
+  private whiff(attacker: FighterIndex, line: string): void {
     this.anchors.head(attacker, this.p)
     const P = this.p
     const facing = this.anchors.facing(attacker)
@@ -333,7 +338,15 @@ export class VfxEngine {
       s.color.copy(C.cream).multiplyScalar(1.3)
       this.particles.emit(s)
     }
-    this.words.show('WHIFF', P.x + facing * 0.9, P.y + 0.35, P.z + 0.3, 0.55, 0.5)
+    this.words.show(line, WORD_STYLES.whiff, P.x + facing * 0.9, P.y + 0.45, P.z + 0.3, 0.9, 0.8)
+  }
+
+  /** A speech burst over the taunter's head. */
+  private taunt(fighter: FighterIndex, line: string): void {
+    const P = this.anchors.head(fighter, this.p)
+    // Nudged toward the rival, so it stays on narrow phone screens.
+    const inward = Math.sign(this.anchors.fighterX(fighter === 0 ? 1 : 0) - this.anchors.fighterX(fighter)) || 1
+    this.words.show(line, WORD_STYLES.taunt, P.x + inward * 0.25, P.y + 0.62, P.z + 0.3, 1.5, 1.3)
   }
 
   private ko(loser: FighterIndex): void {

@@ -50,3 +50,4 @@ packages/shared/   Combat sim, bot, protocol and appearance schema (shared by cl
 - [System: Scene foundation (M1)](docs/systems/01-scene-foundation.md)
 - [System: Multiplayer server + deploy guide](docs/systems/server.md)
 - [System: Photo pipeline](docs/systems/photo-pipeline.md)
+- [System: Bangla lines (and font and voice credits)](docs/systems/03-bangla-lines.md)

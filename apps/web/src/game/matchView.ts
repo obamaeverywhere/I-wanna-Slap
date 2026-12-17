@@ -54,7 +54,16 @@ type Listener = (e: SimEvent) => void
 const listeners = new Set<Listener>()
 
 export function emitMatchEvents(events: readonly SimEvent[]) {
-  for (const e of events) for (const l of listeners) l(e)
+  for (const e of events) {
+    for (const l of listeners) {
+      // Effects, sound and HUD are independent: a fault in one must not silence the others or stop the match.
+      try {
+        l(e)
+      } catch (err) {
+        console.error('match event listener failed', e.type, err)
+      }
+    }
+  }
 }
 
 /** Subscribe to presentation events. Returns an unsubscribe function. */

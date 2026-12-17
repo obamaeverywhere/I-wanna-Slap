@@ -11,6 +11,15 @@ const STORAGE_VERSION = 1
 /** Anything bigger than this is not ours; don't even parse it. */
 const MAX_STORED_CHARS = 8192
 
+/** Built-in names from before the fighters got Bangladeshi names; saved copies get the new one. */
+const RENAMED: Record<string, string> = {
+  'Max Smackowski': 'Mokhles Mia',
+  'Patty Palms': 'Jorina Begum',
+  'Duke Wallop': 'Kuddus Ali',
+  'Kiki Kerslap': 'Moyna Akter',
+  'Bjorn Backhand': 'Boltu Bhai',
+}
+
 interface StoredPlayer {
   v: number
   savedAt: number
@@ -34,7 +43,10 @@ export function loadPlayerAppearance(): CharacterAppearance | null {
     const rec = parsed as Partial<StoredPlayer>
     // Version 1 envelope. Future versions migrate here; unknown newer versions are still
     // sanitized field-by-field rather than discarded.
-    if (typeof rec.v === 'number' && 'appearance' in rec) return sanitizeAppearance(rec.appearance)
+    if (typeof rec.v === 'number' && 'appearance' in rec) {
+      const a = sanitizeAppearance(rec.appearance)
+      return a && { ...a, displayName: RENAMED[a.displayName] ?? a.displayName }
+    }
     return null
   } catch {
     return null
