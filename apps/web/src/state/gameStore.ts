@@ -32,9 +32,31 @@ interface GameState {
   /** Who stands on stage outside a match (e.g. the online lobby shows the real room players). */
   setStageFighters: (fighters: [CharacterAppearance, CharacterAppearance]) => void
   toggleQuality: () => void
+  /** Drops to Low and remembers it (the device could not cope with High). */
+  forceLowQuality: () => void
 }
 
 /** An invite link (?room=CODE) opens straight into the lobby. */
+const QUALITY_KEY = 'koshay.quality'
+
+/** High unless this browser chose Low (or had to drop to it). */
+function savedQuality(): QualityLevel {
+  try {
+    return localStorage.getItem(QUALITY_KEY) === 'low' ? 'low' : 'high'
+  } catch {
+    return 'high'
+  }
+}
+
+function saveQuality(q: QualityLevel): QualityLevel {
+  try {
+    localStorage.setItem(QUALITY_KEY, q)
+  } catch {
+    /* storage blocked: the choice lasts until the page is closed */
+  }
+  return q
+}
+
 function initialPhase(): GamePhase {
   if (typeof window === 'undefined') return 'menu'
   return new URLSearchParams(window.location.search).get('room') ? 'lobby' : 'menu'
@@ -51,8 +73,8 @@ const savedPlayer = loadPlayerAppearance() ?? FIGHTER_MAX
 export const useGameStore = create<GameState>()((set, get) => ({
   phase: initialPhase(),
   matchMode: null,
-  // Everyone starts on High; the menu button switches to Low, and the resolution adapts by itself.
-  quality: 'high',
+  // Everyone starts on High; the menu button switches to Low (remembered), and the resolution adapts by itself.
+  quality: savedQuality(),
   playerAppearance: savedPlayer,
   fighters: [savedPlayer, pickOpponent(savedPlayer)],
 
@@ -69,5 +91,6 @@ export const useGameStore = create<GameState>()((set, get) => ({
   setPlayerAppearance: (a) =>
     set((s) => ({ playerAppearance: a, fighters: s.phase === 'match' ? s.fighters : [a, s.fighters[1].id === a.id ? pickOpponent(a) : s.fighters[1]] })),
   setStageFighters: (fighters) => set({ fighters }),
-  toggleQuality: () => set((s) => ({ quality: s.quality === 'high' ? 'low' : 'high' })),
+  toggleQuality: () => set((s) => ({ quality: saveQuality(s.quality === 'high' ? 'low' : 'high') })),
+  forceLowQuality: () => set({ quality: saveQuality('low') }),
 }))

@@ -123,3 +123,8 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 ## Player count on the menu 2026-12-18
 - ✅ "N people have played" under the tagline, counted once per browser when its first match starts. See "Player count" in `docs/systems/server.md`.
 - ⬜ **Needs the Upstash settings on Render** (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Until then the menu shows no number.
+
+## Black-screen safeguards 2026-12-18
+- ✅ A phone reported a black screen on Android. Three causes now show a message or recover instead of a black page: no WebGL (message with tips), game files missing after an update (one automatic reload, then a message), and the GPU dropping the 3D view (rebuilt on Low within about 3 s). Code: `ui/SceneGuard.tsx`, `scene/GameCanvas.tsx`.
+- ✅ The Graphics choice is remembered per browser. A phone that had to drop to Low stays on Low.
+- ⬜ Not tested on the reporting phone; the actual cause there is unknown.

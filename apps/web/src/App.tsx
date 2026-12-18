@@ -8,6 +8,7 @@ import { NetSession } from './net/NetSession'
 import { PracticeDriver } from './game/practice/PracticeDriver'
 import { MatchHUD } from './ui/match/MatchHUD'
 import { AudioDirector } from './audio/AudioDirector'
+import { SceneGuard } from './ui/SceneGuard'
 
 // three.js + the scene live in a separate chunk, loaded after the shell paints.
 const GameCanvas = lazy(() => import('./scene/GameCanvas'))
@@ -18,9 +19,11 @@ export function App() {
   const mode = useGameStore((s) => s.matchMode)
   return (
     <div className="app">
-      <Suspense fallback={<LoadingScreen />}>
-        <GameCanvas />
-      </Suspense>
+      <SceneGuard>
+        <Suspense fallback={<LoadingScreen />}>
+          <GameCanvas />
+        </Suspense>
+      </SceneGuard>
       <MainMenu />
       {phase === 'creator' && <CreatorScreen />}
       {phase === 'lobby' && <LobbyScreen />}

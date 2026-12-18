@@ -39,6 +39,18 @@ html, body, #root {
 .app { position: fixed; inset: 0; }
 .game-canvas { position: absolute !important; inset: 0; touch-action: none; }
 
+/* ---------- 3D view failed ---------- */
+.scene-problem {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(circle at 50% 30%, #2a1840, var(--ink) 70%);
+}
+.scene-problem__card { max-width: 420px; display: grid; gap: 12px; justify-items: start; line-height: 1.45; }
+.scene-problem__icon { font-size: 52px; }
+.scene-problem h2 { margin: 0; font-family: var(--display); font-size: 26px; color: var(--sun); }
+.scene-problem p, .scene-problem ul { margin: 0; }
+.scene-problem ul { padding-left: 20px; display: grid; gap: 4px; }
+.scene-problem .btn { margin-top: 8px; }
+
 /* ---------- Loading ---------- */
 .loading {
   position: absolute; inset: 0;

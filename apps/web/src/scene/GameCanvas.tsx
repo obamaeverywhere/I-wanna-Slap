@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
 import { PCFShadowMap } from 'three'
@@ -16,7 +16,40 @@ import { CreatorPreview } from '../creator/CreatorPreview'
  * Full-screen WebGL canvas. Lazy-loaded by App so the menu shell paints before
  * three.js finishes downloading.
  */
+/** How long a lost 3D context may take to come back before the view is rebuilt on Low. */
+const RESTORE_WAIT_MS = 2500
+
+/** The GPU can drop the context (usually out of memory on phones). Rebuild on Low if it doesn't come back. */
 export default function GameCanvas() {
+  const [generation, setGeneration] = useState(0)
+  const cleanup = useRef<(() => void) | null>(null)
+  useEffect(() => () => cleanup.current?.(), [])
+
+  const watch = (canvas: HTMLCanvasElement) => {
+    cleanup.current?.()
+    let timer = 0
+    const onLost = (e: Event) => {
+      e.preventDefault() // lets the browser give the context back
+      const visible = document.visibilityState === 'visible'
+      timer = window.setTimeout(() => {
+        // Lost while on screen means the device ran out; a background tab losing it says nothing about that.
+        if (visible) useGameStore.getState().forceLowQuality()
+        setGeneration((g) => g + 1)
+      }, RESTORE_WAIT_MS)
+    }
+    const onRestored = () => window.clearTimeout(timer)
+    canvas.addEventListener('webglcontextlost', onLost)
+    canvas.addEventListener('webglcontextrestored', onRestored)
+    cleanup.current = () => {
+      window.clearTimeout(timer)
+      canvas.removeEventListener('webglcontextlost', onLost)
+      canvas.removeEventListener('webglcontextrestored', onRestored)
+    }
+  }
+  return <Scene key={generation} onCanvas={watch} />
+}
+
+function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
   const quality = useGameStore((s) => s.quality)
   const phase = useGameStore((s) => s.phase)
   const maxDpr = quality === 'high' ? 2 : 1.25
@@ -32,6 +65,7 @@ export default function GameCanvas() {
       shadows={{ type: PCFShadowMap }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 34, near: 0.1, far: 120, position: [0, 2, 8] }}
+      onCreated={({ gl }) => onCanvas(gl.domElement)}
     >
       <color attach="background" args={['#0d0718']} />
       <fog attach="fog" args={['#0d0718', 14, 34]} />
