@@ -137,6 +137,20 @@ kbd {
 .menu__actions { display: flex; flex-direction: column; gap: 14px; max-width: 320px; }
 .menu__build { margin-top: 18px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.45; }
 
+/* Maker credit: bottom-right, or top-right on upright phones where the menu fills the bottom. */
+.credit {
+  position: fixed; z-index: 5; right: calc(14px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+  font-size: 13px; color: var(--cream); text-decoration: none; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  padding: 3px 9px; border-radius: 999px; background: rgba(13, 7, 24, 0.55);
+  opacity: 0; pointer-events: none; transition: opacity 0.45s ease;
+}
+.credit strong { font-weight: 700; }
+.credit.is-visible { opacity: 0.7; pointer-events: auto; }
+.credit.is-visible:hover, .credit:focus-visible { opacity: 1; text-decoration: underline; }
+@media (max-aspect-ratio: 1/1) {
+  .credit { bottom: auto; top: calc(14px + env(safe-area-inset-top)); }
+}
+
 /* ---------- Shared bits ---------- */
 .btn--secondary {
   background: linear-gradient(180deg, #4fe6ff, #22b8d8 60%, #1592b0);
