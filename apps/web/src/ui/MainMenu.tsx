@@ -43,16 +43,9 @@ export function MainMenu() {
 
   return (
     <>
-      <a
-        className={`credit ${visible ? "is-visible" : ""}`}
-        href={MAKER.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        tabIndex={visible ? 0 : -1}
-        aria-hidden={!visible}
-      >
+      <p className={`credit ${visible ? 'is-visible' : ''}`} aria-hidden={!visible}>
         made by <strong>@{MAKER.name}</strong>
-      </a>
+      </p>
       <section
         className={`menu ${visible ? "is-visible" : ""}`}
         aria-hidden={!visible}
