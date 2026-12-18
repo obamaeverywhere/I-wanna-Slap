@@ -132,4 +132,5 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 ## Search and link previews 2026-12-19
 - ✅ Title and description written for search, canonical address (so `?room=` invite links are not indexed separately), Facebook/WhatsApp/X preview tags with a 1200×630 share image (`public/og-image.jpg`), Google "VideoGame" details, and a phone home-screen icon.
 - ✅ The page now carries readable text (name, tagline, English and Bangla description) that search engines can read before the game starts; the game replaces it once loaded.
-- ⬜ Add the game to the sitemap of the main site (`obamaeverywhere.github.io`, a separate repository) and submit it in Google Search Console.
+- ✅ Added to the main site's sitemap (`build/seo.ts` in the `obamaeverywhere.github.io` repository), live 2026-12-19.
+- ⬜ Request indexing in Google Search Console and refresh the Facebook preview (owner, by hand).
