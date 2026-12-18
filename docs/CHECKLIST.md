@@ -128,3 +128,8 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ A phone reported a black screen on Android. Three causes now show a message or recover instead of a black page: no WebGL (message with tips), game files missing after an update (one automatic reload, then a message), and the GPU dropping the 3D view (rebuilt on Low within about 3 s). Code: `ui/SceneGuard.tsx`, `scene/GameCanvas.tsx`.
 - ✅ The Graphics choice is remembered per browser. A phone that had to drop to Low stays on Low.
 - ⬜ Not tested on the reporting phone; the actual cause there is unknown.
+
+## Search and link previews 2026-12-19
+- ✅ Title and description written for search, canonical address (so `?room=` invite links are not indexed separately), Facebook/WhatsApp/X preview tags with a 1200×630 share image (`public/og-image.jpg`), Google "VideoGame" details, and a phone home-screen icon.
+- ✅ The page now carries readable text (name, tagline, English and Bangla description) that search engines can read before the game starts; the game replaces it once loaded.
+- ⬜ Add the game to the sitemap of the main site (`obamaeverywhere.github.io`, a separate repository) and submit it in Google Search Console.

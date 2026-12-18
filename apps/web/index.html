@@ -5,11 +5,77 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#120a1f" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>KOSHAY DE! | Bangla slap-fighting game</title>
-    <meta name="description" content="রাগের একটাই সমাধান। A free 3D cartoon slap-fighting game in Bangla. Play a bot or a friend online." />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <title>KOSHAY DE! | Free Bangla Slap Fighting Game Online (থাপ্পড়ের খেলা)</title>
+    <meta
+      name="description"
+      content="Slap your friends in this free 3D cartoon fighting game with funny Bangla voices and jokes. Play a bot or challenge a friend online. No download. রাগের একটাই সমাধান!"
+    />
+    <!-- One address for the game, so invite links (?room=...) are not indexed as separate pages. -->
+    <link rel="canonical" href="https://obamaeverywhere.github.io/I-wanna-Slap/" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+
+    <!-- Link previews (Facebook, Messenger, WhatsApp, X, Discord). Images need full addresses. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="KOSHAY DE!" />
+    <meta property="og:title" content="KOSHAY DE! | রাগের একটাই সমাধান" />
+    <meta property="og:description" content="Free 3D slap fighting game with funny Bangla voices. Play a bot or challenge a friend online, right in your browser." />
+    <meta property="og:url" content="https://obamaeverywhere.github.io/I-wanna-Slap/" />
+    <meta property="og:image" content="https://obamaeverywhere.github.io/I-wanna-Slap/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Two cartoon fighters mid-slap in a cheering arena, with the KOSHAY DE! logo" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="bn_BD" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="KOSHAY DE! | রাগের একটাই সমাধান" />
+    <meta name="twitter:description" content="Free 3D slap fighting game with funny Bangla voices. Play a bot or challenge a friend online." />
+    <meta name="twitter:image" content="https://obamaeverywhere.github.io/I-wanna-Slap/og-image.jpg" />
+
+    <!-- Tells Google this is a free browser game. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "KOSHAY DE!",
+        "alternateName": ["কষায় দে", "I WANNA SLAP"],
+        "url": "https://obamaeverywhere.github.io/I-wanna-Slap/",
+        "image": "https://obamaeverywhere.github.io/I-wanna-Slap/og-image.jpg",
+        "description": "A free 3D cartoon slap-fighting game with funny Bangla voice lines. Play against a bot or challenge a friend online through a private invite link, right in the browser.",
+        "slogan": "রাগের একটাই সমাধান",
+        "genre": ["Fighting", "Casual", "Party"],
+        "gamePlatform": ["Web browser", "Android", "iOS", "Windows", "macOS", "Linux"],
+        "applicationCategory": "Game",
+        "operatingSystem": "Any (modern web browser)",
+        "playMode": ["SinglePlayer", "MultiPlayer"],
+        "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 2 },
+        "inLanguage": ["bn", "en"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock" },
+        "author": { "@type": "Person", "name": "obamaeverywhere", "url": "https://github.com/obamaeverywhere" }
+      }
+    </script>
+
+    <!-- Shown while the game loads, and readable by search engines; the game replaces it once it starts. -->
+    <style>
+      .pre { position: fixed; inset: 0; display: grid; place-content: center; gap: 10px; padding: 24px; text-align: center; background: #120a1f; color: #fff3e0; font-family: system-ui, sans-serif; }
+      .pre h1 { margin: 0; font: 900 clamp(44px, 9vw, 84px)/0.95 'Arial Black', Impact, system-ui, sans-serif; color: #ffd23f; }
+      .pre p { margin: 0 auto; max-width: 34em; line-height: 1.5; opacity: 0.8; }
+      .pre .tag { font-size: 22px; font-weight: 800; opacity: 1; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="pre">
+        <h1>KOSHAY DE!</h1>
+        <p class="tag" lang="bn">রাগের একটাই সমাধান</p>
+        <p>A free 3D cartoon slap-fighting game with funny Bangla voices. Slap a bot, or send a friend a link and fight online. Works on phones and computers, nothing to install.</p>
+        <p lang="bn">বন্ধুকে লিংক পাঠাও আর অনলাইনে থাপ্পড়ের লড়াই শুরু করো। ফ্রি, কোনো ডাউনলোড লাগবে না।</p>
+        <noscript><p><strong>Turn on JavaScript to play.</strong></p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
