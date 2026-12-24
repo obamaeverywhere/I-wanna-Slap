@@ -5,6 +5,9 @@ import { useGameStore } from "../state/gameStore";
 import { useBotName, withBotName } from "../game/practice/botName";
 import { SERVER_URL } from "../config";
 import { startPlayerCount, usePlayerCount } from "../net/playerCount";
+import { usePad } from "../game/input/GamepadInput";
+import { PAD_LABELS } from "../game/input/padMap";
+import { setVersus } from "../game/practice/versus";
 
 /** Keeps its line free while the number loads, so the buttons never jump under a finger. */
 function PlayerCount() {
@@ -36,8 +39,17 @@ export function MainMenu() {
   const rival = useGameStore((s) => s.fighters[1]);
   const botName = useBotName((s) => s.botName);
   const setBotName = useBotName((s) => s.setBotName);
-  const startPractice = () =>
+  const startPractice = () => {
+    setVersus(false);
     startMatch("practice", [player, withBotName(rival)]);
+  };
+  const padCount = usePad((s) => s.pads.length);
+  const padKind = usePad((s) => s.pads[0]?.kind ?? null);
+  // Two controllers: player 2 takes the rival on stage, named from the same field.
+  const startVersus = () => {
+    setVersus(true);
+    startMatch("practice", [player, withBotName(rival)]);
+  };
   const visible = phase === "menu";
   const onlineAvailable = SERVER_URL !== null;
 
@@ -70,8 +82,13 @@ export function MainMenu() {
           >
             Practice vs Bot
           </button>
+          {padCount >= 2 && (
+            <button className="btn btn--primary" onClick={startVersus}>
+              2 Players · same screen
+            </button>
+          )}
           <label className="menu__field">
-            <span>Bot name</span>
+            <span>{padCount >= 2 ? "Bot / Player 2 name" : "Bot name"}</span>
             <input
               value={botName}
               placeholder={rival.displayName}
@@ -109,6 +126,13 @@ export function MainMenu() {
             Graphics: <strong>{quality === "high" ? "High" : "Low"}</strong>
           </button>
         </nav>
+        {padKind && (
+          <p className="menu__pad">
+            🎮 D-pad to move · <kbd>{PAD_LABELS[padKind].south}</kbd> to choose ·{" "}
+            <kbd>{PAD_LABELS[padKind].east}</kbd> back
+            {padCount < 2 && " · connect a 2nd controller for 2 players"}
+          </p>
+        )}
       </section>
     </>
   );

@@ -11,6 +11,7 @@ import { canReach } from '@slap/shared'
 import { useMatchView } from '../matchView'
 import { useMatchUi } from '../../ui/match/matchActions'
 import { isHoldAction, pressAction, releaseAllHolds, setHold, type PressAction } from './bindings'
+import { usePad } from './GamepadInput'
 import './touch.css'
 
 function useShowTouch(): boolean {
@@ -138,7 +139,9 @@ function MovePad() {
 }
 
 export function TouchControls() {
-  const show = useShowTouch()
+  // A controller in use replaces the touch buttons; touching the screen brings them back.
+  const padActive = usePad((s) => s.active)
+  const show = useShowTouch() && !padActive
   const inRange = useMatchView((s) => {
     if (s.state?.phase !== 'fighting') return false
     const f = s.state.fighters

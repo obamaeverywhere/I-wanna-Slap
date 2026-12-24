@@ -65,7 +65,7 @@ function Unavailable({ onBack }: { onBack: () => void }) {
         fight the bot in Practice.
       </p>
       <div className="lobby__actions">
-        <button className="btn btn--ghost" onClick={onBack} autoFocus>
+        <button className="btn btn--ghost" onClick={onBack} autoFocus data-pad-back>
           ← Back to menu
         </button>
       </div>
@@ -136,7 +136,7 @@ function HomeView() {
       {status === 'connecting' && <p className="lobby__fine">Connecting to the game server…</p>}
 
       <div className="lobby__actions">
-        <button className="btn btn--ghost" onClick={goToMenu}>
+        <button className="btn btn--ghost" onClick={goToMenu} data-pad-back>
           ← Back to menu
         </button>
       </div>
@@ -174,7 +174,7 @@ function PendingView() {
         <button className="btn btn--ghost" onClick={cancelPending}>
           Cancel
         </button>
-        <button className="btn btn--ghost" onClick={goToMenu}>
+        <button className="btn btn--ghost" onClick={goToMenu} data-pad-back>
           ← Back to menu
         </button>
       </div>
@@ -218,7 +218,7 @@ function ErrorView() {
         >
           Create or join another room
         </button>
-        <button className="btn btn--ghost" onClick={goToMenu}>
+        <button className="btn btn--ghost" onClick={goToMenu} data-pad-back>
           ← Back to menu
         </button>
       </div>

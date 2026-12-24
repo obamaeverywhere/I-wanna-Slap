@@ -1,0 +1,22 @@
+/* Game controller: notices and the focus highlight shown while a controller drives the menus. */
+.pad-notices {
+  position: fixed; z-index: 60; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+  width: max-content; max-width: calc(100vw - 24px);
+}
+.pad-notice {
+  margin: 0; padding: 7px 14px; border-radius: 999px;
+  background: rgba(13, 7, 24, 0.88); border: 2px solid var(--sun); color: var(--cream);
+  font-size: 14px; font-weight: 700; text-align: center; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  animation: pad-notice-in 0.25s ease-out;
+}
+.pad-notice--sound { border-color: var(--cream); font-weight: 600; font-size: 13px; }
+@keyframes pad-notice-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* Scripted focus doesn't always count as :focus-visible, so the pad gets its own, unmistakable ring. */
+html.pad-nav :focus { outline: 3px solid var(--sun) !important; outline-offset: 3px; }
+html.pad-nav .menu__field:focus-within { box-shadow: inset 0 0 0 2.5px var(--sun); }
+
+.menu__pad { margin: 2px 0 0; font-size: 13px; line-height: 1.45; opacity: 0.85; text-shadow: 0 1px 6px rgba(13, 7, 24, 0.9); }
+.menu__pad kbd, .help__pad kbd { font: inherit; font-weight: 800; color: var(--sun); }
+.help__pad { margin: 10px 0 0; font-size: 13px; line-height: 1.5; opacity: 0.9; }

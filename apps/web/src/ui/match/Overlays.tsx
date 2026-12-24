@@ -10,6 +10,14 @@ import { BINDINGS } from '../../game/input/bindings'
 import { DIFFICULTIES, DIFFICULTY_LABEL, usePracticeDifficulty } from '../../game/practice/difficulty'
 import { RESULTS_DELAY_SECONDS } from './Banners'
 import { runQuit, runRematch, setHelpOpen, setPaused, useMatchUi } from './matchActions'
+import { usePad, usePadKind } from '../../game/input/GamepadInput'
+import { PAD_KIND_NAME, PAD_LABELS, type PadInput } from '../../game/input/padMap'
+import { useVersus } from '../../game/practice/versus'
+
+/** Controller button names for the connected layout, e.g. "X or RB". */
+function padText(inputs: readonly PadInput[], kind: keyof typeof PAD_LABELS): string[] {
+  return inputs.map((i) => PAD_LABELS[kind][i])
+}
 
 function blurAfter(fn: () => void) {
   return (e: MouseEvent<HTMLButtonElement>) => {
@@ -47,9 +55,20 @@ function DifficultyPicker() {
 }
 
 export function ControlsHelp() {
+  const kind = usePadKind()
+  const pad = usePad((s) => s.pads[0])
   return (
     <div className="help">
-      <table className="help__table">
+      <table className={`help__table ${kind ? 'has-pad' : ''}`}>
+        {kind && (
+          <thead>
+            <tr>
+              <th>Keyboard</th>
+              <th>{PAD_KIND_NAME[kind]} controller</th>
+              <th />
+            </tr>
+          </thead>
+        )}
         <tbody>
           {BINDINGS.map((b) => (
             <tr key={b.action}>
@@ -61,6 +80,16 @@ export function ControlsHelp() {
                   </span>
                 ))}
               </td>
+              {kind && (
+                <td className="help__keys">
+                  {padText(b.pad, kind).map((k, i) => (
+                    <span key={k}>
+                      {i > 0 && <span className="help__or">or</span>}
+                      <kbd className="help__kbd">{k}</kbd>
+                    </span>
+                  ))}
+                </td>
+              )}
               <td>
                 <strong>{b.label}</strong>
                 {b.hold && <span className="help__hold">hold</span>}
@@ -74,12 +103,23 @@ export function ControlsHelp() {
               <span className="help__or">or</span>
               <kbd className="help__kbd">P</kbd>
             </td>
+            {kind && (
+              <td className="help__keys">
+                <kbd className="help__kbd">{PAD_LABELS[kind].start}</kbd>
+              </td>
+            )}
             <td>
               <strong>Pause</strong>
             </td>
           </tr>
         </tbody>
       </table>
+      {kind && (
+        <p className="help__pad">
+          The left stick works like the D-pad. In menus: D-pad or stick to move, <kbd>{PAD_LABELS[kind].south}</kbd> to choose, <kbd>{PAD_LABELS[kind].east}</kbd> to go back.
+          {pad && !pad.standard && ' This controller reports an unusual button layout to the browser, so some buttons may be mixed up. Try it in Chrome or Edge, or connect it by cable.'}
+        </p>
+      )}
       <p className="help__touch">
         On touch screens: hold the <strong>arrow pad</strong> with your left thumb to walk, slide to turn back, and flick up to jump. With your right thumb tap <strong>SLAP</strong> or
         {' '}<strong>HEAVY</strong>, hold <strong>BLOCK</strong> to guard and tap <strong>DODGE</strong> to lean back. The pause button is under the timer.
@@ -96,6 +136,8 @@ export function PauseMenu() {
   const canPause = useMatchUi((s) => s.actions?.canPause ?? false)
   const mode = useGameStore((s) => s.matchMode)
   const matchOver = useMatchView((s) => s.state?.phase === 'matchOver')
+  const versus = useVersus((s) => s.versus)
+  const kind = usePadKind()
 
   // Results screen replaces the pause menu.
   useEffect(() => {
@@ -111,19 +153,19 @@ export function PauseMenu() {
         {helpOpen ? (
           <>
             <ControlsHelp />
-            <button className="btn btn--ghost mpanel__btn" onClick={() => setHelpOpen(false)} autoFocus>
+            <button className="btn btn--ghost mpanel__btn" onClick={() => setHelpOpen(false)} autoFocus data-pad-back>
               Back
             </button>
           </>
         ) : (
           <>
             <button className="btn btn--primary mpanel__btn" onClick={() => setPaused(false)} autoFocus>
-              Resume <kbd>Esc</kbd>
+              Resume <kbd>{kind ? PAD_LABELS[kind].start : 'Esc'}</kbd>
             </button>
             <button className="btn btn--ghost mpanel__btn" onClick={() => setHelpOpen(true)}>
               Controls
             </button>
-            {mode === 'practice' && <DifficultyPicker />}
+            {mode === 'practice' && !versus && <DifficultyPicker />}
             <button className="btn btn--ghost mpanel__btn mpanel__btn--danger" onClick={runQuit}>
               Quit to menu
             </button>
@@ -144,24 +186,27 @@ export function ResultsScreen() {
   const name1 = useGameStore((s) => s.fighters[1].displayName)
   const canRematch = useMatchUi((s) => !!s.actions?.rematch)
   const rematchLabel = useMatchUi((s) => s.actions?.rematchLabel ?? 'Rematch')
+  const mode = useGameStore((s) => s.matchMode)
+  const versus = useVersus((s) => s.versus) && mode === 'practice'
 
   if (!show) return null
-  const youWon = winner === localIndex
+  // In 2-player mode there is no "you": both players are on this screen.
+  const youWon = versus ? true : winner === localIndex
   const winnerName = winner === null ? null : winner === 0 ? name0 : name1
   return (
     <div className="mhud__scrim mhud__scrim--results">
       <section className="mpanel mpanel--results" role="dialog" aria-modal="true" aria-labelledby="results-title">
-        <p className="results__kicker">{winner === null ? 'Match over' : youWon ? 'Victory' : 'Defeat'}</p>
+        <p className="results__kicker">{winner === null ? 'Match over' : versus ? `Player ${winner + 1} wins` : youWon ? 'Victory' : 'Defeat'}</p>
         <h2 id="results-title" className={`results__title ${youWon ? 'is-win' : 'is-lose'}`}>
-          {winner === null ? 'DRAW' : youWon ? 'YOU WIN!' : 'YOU LOSE'}
+          {winner === null ? 'DRAW' : versus ? `${winnerName} WINS!` : youWon ? 'YOU WIN!' : 'YOU LOSE'}
         </h2>
         {winnerName && <p className="results__winner">{winnerName} is the slap champion</p>}
         <div className="results__score" aria-label={`Final score ${score0} to ${score1}`}>
-          <span className={localIndex === 0 ? 'is-you' : ''}>{name0}</span>
+          <span className={!versus && localIndex === 0 ? 'is-you' : ''}>{name0}</span>
           <strong>
             {score0} – {score1}
           </strong>
-          <span className={localIndex === 1 ? 'is-you' : ''}>{name1}</span>
+          <span className={!versus && localIndex === 1 ? 'is-you' : ''}>{name1}</span>
         </div>
         <div className="results__actions">
           {canRematch && (

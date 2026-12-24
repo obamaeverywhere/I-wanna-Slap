@@ -46,6 +46,7 @@ export function setLocalIndex(localIndex: FighterIndex) {
 export function resetMatchView() {
   useMatchView.setState({ state: null, localIndex: 0, publishedAt: 0 })
   intentSink = null
+  intentSinkP2 = null
 }
 
 /* ---------------- events ---------------- */
@@ -83,6 +84,20 @@ export function setIntentSink(sink: ((intent: Intent) => void) | null) {
 /** Called by input code (keyboard / touch). No-op when no match is accepting input. */
 export function sendIntent(intent: Intent) {
   intentSink?.(intent)
+}
+
+/*
+ * Player 2 on the same screen (two controllers). Only the practice driver accepts it, and only in
+ * "2 players" mode; otherwise the bot plays fighter 1 and these intents go nowhere.
+ */
+let intentSinkP2: ((intent: Intent) => void) | null = null
+
+export function setIntentSinkP2(sink: ((intent: Intent) => void) | null) {
+  intentSinkP2 = sink
+}
+
+export function sendIntentP2(intent: Intent) {
+  intentSinkP2?.(intent)
 }
 
 /* ---------------- render helpers ---------------- */

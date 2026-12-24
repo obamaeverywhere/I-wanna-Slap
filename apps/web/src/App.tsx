@@ -9,6 +9,7 @@ import { PracticeDriver } from './game/practice/PracticeDriver'
 import { MatchHUD } from './ui/match/MatchHUD'
 import { AudioDirector } from './audio/AudioDirector'
 import { SceneGuard } from './ui/SceneGuard'
+import { GamepadInput } from './game/input/GamepadInput'
 
 // three.js + the scene live in a separate chunk, loaded after the shell paints.
 const GameCanvas = lazy(() => import('./scene/GameCanvas'))
@@ -31,6 +32,7 @@ export function App() {
       {phase === 'match' && <MatchHUD />}
       <NetSession />
       <AudioDirector />
+      <GamepadInput />
     </div>
   )
 }

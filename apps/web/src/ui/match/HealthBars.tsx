@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MAX_HP, ROUNDS_TO_WIN, TICK_RATE, type FighterIndex } from '@slap/shared'
 import { useMatchView } from '../../game/matchView'
 import { useGameStore } from '../../state/gameStore'
+import { useVersus } from '../../game/practice/versus'
 
 /** Ms the damage trail waits before draining to the new HP. */
 const TRAIL_DELAY_MS = 420
@@ -15,6 +16,7 @@ function HealthBar({ index }: { index: FighterIndex }) {
   const isLocal = useMatchView((s) => s.localIndex === index)
   const name = useGameStore((s) => s.fighters[index]?.displayName ?? `Player ${index + 1}`)
   const mode = useGameStore((s) => s.matchMode)
+  const versus = useVersus((s) => s.versus)
 
   const [trailHp, setTrailHp] = useState(hp)
   const [flash, setFlash] = useState(0)
@@ -35,7 +37,8 @@ function HealthBar({ index }: { index: FighterIndex }) {
   const ratio = Math.max(0, Math.min(1, hp / MAX_HP))
   const trailRatio = Math.max(ratio, Math.min(1, trailHp / MAX_HP))
   const low = ratio > 0 && ratio <= 0.25
-  const tag = isLocal ? 'YOU' : mode === 'practice' ? 'BOT' : 'RIVAL'
+  // Two controllers on one screen: both fighters are people here.
+  const tag = versus && mode === 'practice' ? `P${index + 1}` : isLocal ? 'YOU' : mode === 'practice' ? 'BOT' : 'RIVAL'
 
   return (
     <div className={`hbar hbar--p${index} ${low ? 'is-low' : ''} ${ratio <= 0 ? 'is-empty' : ''} ${isLocal ? 'is-local' : ''}`}>

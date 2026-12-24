@@ -134,3 +134,13 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ The page now carries readable text (name, tagline, English and Bangla description) that search engines can read before the game starts; the game replaces it once loaded.
 - ✅ Added to the main site's sitemap (`build/seo.ts` in the `obamaeverywhere.github.io` repository), live 2026-12-19.
 - ⬜ Request indexing in Google Search Console and refresh the Facebook preview (owner, by hand).
+
+## Game controllers 2026-12-25
+- ✅ Fights with a controller in practice and online, through the same input path and bindings table as the keyboard (`game/input/GamepadInput.tsx`, `padMap.ts`). The stick has hysteresis, so a resting stick doesn't spam the server.
+- ✅ Menus by controller everywhere (main menu, lobby, pause, Controls, results, character editor): D-pad/stick moves focus by screen position, A chooses, B goes back, Start pauses. Sliders move with left/right.
+- ✅ Safety: a controller is only used after its first button press, and that press does nothing else. A press is used once. The results screen ignores presses for 0.9 s, so mashing can't hit Rematch. Unplugging mid-fight pauses.
+- ✅ Rumble on hits, blocks and K.O. (Chrome/Edge; Firefox has no rumble API). Touch buttons hide while a controller is in use. Xbox, PlayStation and Nintendo button names in the help, pause and menu hints.
+- ✅ Same-screen 2 players with two controllers (`game/practice/versus.ts`): P1/P2 labels, "<name> WINS!" results, no bot.
+- ✅ Tested with simulated controllers in a test browser (31 checks), an online match driven by a simulated controller, and 13 mapping unit tests (`npm test` now includes the web app).
+- ⬜ **Not tested with a real controller.** Unusual pads that report a non-standard layout may have mixed-up buttons; the Controls panel says so when that happens.
+- ⬜ In the character editor B does nothing (its only "back" is Cancel, which throws edits away); use Save & back or Cancel. Text fields (names) can't be typed with a controller. The slap-reach arc is only drawn for player 1 in 2-player mode. Browsers may need one click or tap before playing sound; a notice says so.

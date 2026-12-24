@@ -243,6 +243,7 @@
 .help__table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .help__table td { padding: 8px 4px; vertical-align: middle; border-bottom: 1px solid rgba(255, 243, 224, 0.08); }
 .help__keys { white-space: nowrap; width: 1%; padding-right: 14px !important; }
+.help__table th { text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; padding: 0 4px 4px; }
 .help__kbd { font-size: 13px; padding: 6px 9px; min-width: 28px; display: inline-block; text-align: center; background: rgba(255, 243, 224, 0.14); }
 .help__or { margin: 0 6px; font-size: 11px; opacity: 0.5; }
 .help__hold { margin-left: 8px; font: 800 10px/1 var(--ui); padding: 3px 6px; border-radius: 5px; background: var(--cyan); color: var(--ink); text-transform: uppercase; letter-spacing: 0.06em; vertical-align: 2px; }
@@ -295,7 +296,8 @@
 
 /* Touch-only devices: the keyboard table is noise; the touch line stays. */
 @media (hover: none) and (pointer: coarse) {
-  .help__table { display: none; }
+  .help__table:not(.has-pad) { display: none; }
+  .help__table.has-pad tr > :first-child { display: none; } /* no keyboard: show the controller column only */
   .mpanel__btn kbd { display: none; }
 }
 
@@ -310,3 +312,6 @@
   font-family: var(--bangla); font-weight: 800; letter-spacing: 0; text-transform: none; line-height: 1.15;
 }
 .banner__inner:lang(bn) .banner__big { font-size: clamp(54px, 9vw, 126px); }
+
+/* Controls help with a controller column needs room for three columns. */
+.mpanel:has(.help__table.has-pad) { width: min(720px, 100%); }

@@ -1,10 +1,11 @@
 /**
  * Input bindings + the single path from player input to the match.
- * Keyboard (useKeyboardInput) and touch (TouchControls) both call pressAction / setHold,
+ * Keyboard (useKeyboardInput), touch (TouchControls) and game controllers (GamepadInput) all call pressAction / setHold,
  * which forward Intents to the active driver via matchView.sendIntent.
  * The same BINDINGS table drives the Controls help in the HUD, so the help never lies.
  */
 import type { Intent, MoveDir } from '@slap/shared'
+import type { PadInput } from './padMap'
 import { sendIntent } from '../matchView'
 import { useMatchUi } from '../../ui/match/matchActions'
 import { useGameStore } from '../../state/gameStore'
@@ -21,19 +22,21 @@ export interface Binding {
   codes: string[]
   /** Display names for codes (same order). */
   keys: string[]
+  /** Game controller inputs, by button position (see padMap.ts). The stick counts as the D-pad. */
+  pad: PadInput[]
   hold?: boolean
 }
 
 /** Two full layouts share the keyboard: arrows to move + F/G to slap, or WASD to move + J/K to slap. */
 export const BINDINGS: readonly Binding[] = [
-  { action: 'left', label: 'Walk left', description: 'Step in or back off to control the range', codes: ['ArrowLeft', 'KeyA'], keys: ['←', 'A'], hold: true },
-  { action: 'right', label: 'Walk right', description: 'Walking away is slower than walking in', codes: ['ArrowRight', 'KeyD'], keys: ['→', 'D'], hold: true },
-  { action: 'jump', label: 'Jump', description: 'Hold a direction to flip that way, even over your rival. You can slap once in the air', codes: ['ArrowUp', 'KeyW'], keys: ['↑', 'W'] },
-  { action: 'quick', label: 'Quick slap', description: 'Fast, light damage', codes: ['KeyJ', 'KeyF'], keys: ['J', 'F'] },
-  { action: 'heavy', label: 'Heavy slap', description: 'Slow wind-up, big damage', codes: ['KeyK', 'KeyG'], keys: ['K', 'G'] },
-  { action: 'block', label: 'Block', description: 'Hold to guard; still takes a little chip damage', codes: ['ArrowDown', 'KeyS', 'KeyL'], keys: ['↓', 'S', 'L'], hold: true },
-  { action: 'dodge', label: 'Dodge', description: 'Lean back to evade; whiffed slaps are open to a COUNTER', codes: ['Space'], keys: ['Space'] },
-  { action: 'taunt', label: 'Taunt', description: 'Show off (leaves you open)', codes: ['KeyT'], keys: ['T'] },
+  { action: 'left', label: 'Walk left', description: 'Step in or back off to control the range', codes: ['ArrowLeft', 'KeyA'], keys: ['←', 'A'], pad: ['left'], hold: true },
+  { action: 'right', label: 'Walk right', description: 'Walking away is slower than walking in', codes: ['ArrowRight', 'KeyD'], keys: ['→', 'D'], pad: ['right'], hold: true },
+  { action: 'jump', label: 'Jump', description: 'Hold a direction to flip that way, even over your rival. You can slap once in the air', codes: ['ArrowUp', 'KeyW'], keys: ['↑', 'W'], pad: ['south', 'up'] },
+  { action: 'quick', label: 'Quick slap', description: 'Fast, light damage', codes: ['KeyJ', 'KeyF'], keys: ['J', 'F'], pad: ['west', 'r1'] },
+  { action: 'heavy', label: 'Heavy slap', description: 'Slow wind-up, big damage', codes: ['KeyK', 'KeyG'], keys: ['K', 'G'], pad: ['north', 'r2'] },
+  { action: 'block', label: 'Block', description: 'Hold to guard; still takes a little chip damage', codes: ['ArrowDown', 'KeyS', 'KeyL'], keys: ['↓', 'S', 'L'], pad: ['down', 'l1', 'l2'], hold: true },
+  { action: 'dodge', label: 'Dodge', description: 'Lean back to evade; whiffed slaps are open to a COUNTER', codes: ['Space'], keys: ['Space'], pad: ['east'] },
+  { action: 'taunt', label: 'Taunt', description: 'Show off (leaves you open)', codes: ['KeyT'], keys: ['T'], pad: ['select'] },
 ]
 
 export const PAUSE_CODES = ['Escape', 'KeyP']

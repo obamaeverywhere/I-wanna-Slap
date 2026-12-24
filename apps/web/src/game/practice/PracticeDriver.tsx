@@ -6,6 +6,7 @@
  *  - setLocalIndex(0): the local player is fighter 0 (left); the bot is fighter 1.
  *  - setIntentSink(buffer.push): keyboard/touch intents (sendIntent) land in a shared InputBuffer.
  *  - Every tick: stepMatch(state, [buffer.take(), bot.decide(state, 1)]) -> publishMatchState + emitMatchEvents.
+ *  - In 2-player mode (versus.ts) a second controller plays fighter 1 through setIntentSinkP2 instead of the bot.
  *  - registerMatchActions({ rematch, quit, canPause: true }) so the HUD buttons drive this match.
  * The loop halts while the pause overlay is open or the tab is hidden (hiding the tab also opens pause).
  */
@@ -19,10 +20,11 @@ import {
   type Bot,
   type MatchState,
 } from '@slap/shared'
-import { emitMatchEvents, publishMatchState, resetMatchView, setIntentSink, setLocalIndex } from '../matchView'
+import { emitMatchEvents, publishMatchState, resetMatchView, setIntentSink, setIntentSinkP2, setLocalIndex } from '../matchView'
 import { registerMatchActions, setPaused, useMatchUi } from '../../ui/match/matchActions'
 import { useGameStore } from '../../state/gameStore'
 import { usePracticeDifficulty } from './difficulty'
+import { isVersus } from './versus'
 
 /** Max sim ticks run in one animation frame; beyond that the backlog is dropped (no spiral of death). */
 const MAX_STEPS_PER_FRAME = 5
@@ -36,6 +38,9 @@ function randomSeed(): number {
 export function PracticeDriver() {
   useEffect(() => {
     const buffer = createInputBuffer()
+    // Fixed for the life of this match: the menu picks the mode before the match starts.
+    const versus = isVersus()
+    const buffer2 = createInputBuffer()
     let seed = randomSeed()
     let state: MatchState = createMatch({ seed })
     let bot: Bot = createBot(usePracticeDifficulty.getState().difficulty, seed ^ 0x9e3779b9)
@@ -45,6 +50,7 @@ export function PracticeDriver() {
 
     setLocalIndex(0)
     setIntentSink((intent) => buffer.push(intent))
+    setIntentSinkP2(versus ? (intent) => buffer2.push(intent) : null)
     setPaused(false)
     publishMatchState(state)
 
@@ -62,7 +68,7 @@ export function PracticeDriver() {
       last = now
       let steps = 0
       while (acc >= TICK_SECONDS && steps < MAX_STEPS_PER_FRAME) {
-        const inputs = [buffer.take(), bot.decide(state, 1)] as const
+        const inputs = [buffer.take(), versus ? buffer2.take() : bot.decide(state, 1)] as const
         const result = stepMatch(state, inputs)
         state = result.state
         acc -= TICK_SECONDS
@@ -92,6 +98,7 @@ export function PracticeDriver() {
         state = createMatch({ seed })
         bot = createBot(usePracticeDifficulty.getState().difficulty, seed ^ 0x9e3779b9)
         buffer.reset()
+        buffer2.reset()
         acc = 0
         last = null
         setPaused(false)
@@ -106,6 +113,7 @@ export function PracticeDriver() {
       unsubDifficulty()
       unregister()
       setIntentSink(null)
+      setIntentSinkP2(null)
       resetMatchView()
       setPaused(false)
     }

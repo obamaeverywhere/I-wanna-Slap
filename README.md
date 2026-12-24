@@ -24,17 +24,19 @@ npm run build        # production client → apps/web/dist (set VITE_SERVER_URL 
 The **Bot name** box on the menu renames your practice opponent. Leave it empty to use the bot's own name.
 
 ## Controls
-| Action | Keyboard | Touch |
-| --- | --- | --- |
-| Walk | ← → or A D (hold) | ◀ ▶ pad (hold, slide to turn) |
-| Quick slap | J or F | SLAP |
-| Heavy slap | K or G | HEAVY |
-| Block (hold) | ↓, S or L | BLOCK |
-| Jump (hold ← / → to flip that way) | ↑ or W | JUMP, or flick up on the pad |
-| Dodge | Space | DODGE |
-| Taunt | T | TAUNT |
-| Pause | Esc or P | ❚❚ |
-| Mute | M | 🔈 |
+| Action | Keyboard | Touch | Controller (Xbox / PlayStation) |
+| --- | --- | --- | --- |
+| Walk | ← → or A D (hold) | ◀ ▶ pad (hold, slide to turn) | D-pad or left stick |
+| Quick slap | J or F | SLAP | X / □, or RB / R1 |
+| Heavy slap | K or G | HEAVY | Y / △, or RT / R2 |
+| Block (hold) | ↓, S or L | BLOCK | D-pad ↓, LB / L1 or LT / L2 |
+| Jump (hold ← / → to flip that way) | ↑ or W | JUMP, or flick up on the pad | A / ✕ or D-pad ↑ |
+| Dodge | Space | DODGE | B / ○ |
+| Taunt | T | TAUNT | View / Create |
+| Pause | Esc or P | ❚❚ | Menu / Options |
+| Mute | M | 🔈 | (none) |
+
+**Game controllers** work in any modern browser (the browser only shows a controller after a button is pressed). In menus the D-pad moves, A / ✕ chooses and B / ○ goes back. With **two controllers**, the menu offers **2 Players · same screen**, where the second controller plays the right-hand fighter instead of the bot. Controllers rumble on hits in Chrome and Edge.
 
 The arc on the floor is your slap reach: blue means step closer, orange means a slap will connect.
 
