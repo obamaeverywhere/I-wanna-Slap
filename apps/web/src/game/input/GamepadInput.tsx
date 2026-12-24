@@ -24,7 +24,7 @@ import type { FighterIndex, Intent, SimEvent } from '@slap/shared'
 import { useGameStore } from '../../state/gameStore'
 import { useMatchUi, setPaused, togglePaused } from '../../ui/match/matchActions'
 import { onMatchEvent, sendIntentP2, useMatchView } from '../matchView'
-import { isAudible, isMuted, unlockAudio } from '../../audio/engine'
+import { isAudible, isMuted } from '../../audio/engine'
 import { isVersus } from '../practice/versus'
 import { BINDINGS, inputEnabled, pressAction, releaseAllHolds, setHold, type ActionId, type PressAction } from './bindings'
 import {
@@ -52,6 +52,8 @@ export interface PadInfo {
   /** False when the browser doesn't know the layout; buttons may then be mixed up. */
   standard: boolean
   rumble: boolean
+  /** Unplugged during a 2-player match: the seat is kept for it until the match ends. */
+  lost?: boolean
 }
 
 interface PadStore {
@@ -168,11 +170,10 @@ function startLoop(): () => void {
     raf = requestAnimationFrame(frame)
     frames++
     const gps = connectedPads()
-    const store = usePad.getState()
 
     // Adopt controllers on their first button press.
     for (const gp of gps) {
-      if (store.pads.some((p) => p.index === gp.index)) continue
+      if (usePad.getState().pads.some((p) => p.index === gp.index && !p.lost)) continue
       if (!readPad(gp).down.size) continue
       const info: PadInfo = {
         index: gp.index,
@@ -181,9 +182,19 @@ function startLoop(): () => void {
         standard: gp.mapping === 'standard',
         rumble: typeof gp.vibrationActuator?.playEffect === 'function',
       }
-      const pads = [...usePad.getState().pads, info]
+      const current = usePad.getState().pads
+      // A controller coming back mid-match takes the empty seat, so players don't swap fighters.
+      const seat = current.findIndex((p) => p.lost)
+      const pads = seat >= 0 ? current.map((p, i) => (i === seat ? info : p)) : [...current, info]
       usePad.setState({ pads })
-      notify(pads.length === 1 ? `${PAD_KIND_NAME[info.kind]} controller ready` : `Controller ${pads.length} ready: 2 players on one screen is now in the menu`)
+      const odd = info.standard ? '' : ' (unusual button layout: buttons may be mixed up)'
+      notify(
+        seat >= 0
+          ? `Controller ${seat + 1} is back${odd}`
+          : pads.length === 1
+            ? `${PAD_KIND_NAME[info.kind]} controller ready${odd}`
+            : `Controller ${pads.length} ready: 2 players on one screen is now in the menu${odd}`,
+      )
       prevHeld.set(gp.index, new Set(readPad(gp).down)) // the adopting press doesn't also act
     }
 
@@ -203,10 +214,10 @@ function startLoop(): () => void {
       before.push(prevHeld.get(p.index) ?? new Set())
     }
     const anyPress = held.some((h, i) => pressedEdges(h, before[i]!).length > 0)
-    if (anyPress) {
-      setActive(true)
-      if (!isAudible() && !isMuted()) unlockAudio()
-    }
+    // No audio unlock here: a controller press doesn't count as a user gesture in most browsers, and a
+    // context created outside one stays suspended, queuing every sound for the first real click. The
+    // notice asks for one click or tap instead.
+    if (anyPress) setActive(true)
 
     const versus = isVersus() && useGameStore.getState().matchMode === 'practice' && useGameStore.getState().phase === 'match'
     // In a single-player fight every controller drives the player; in 2-player mode, one each.
@@ -307,9 +318,11 @@ export function GamepadInput() {
     const onConnect = () => ensure()
     const onDisconnect = (e: GamepadEvent) => {
       const { pads } = usePad.getState()
-      const lost = pads.findIndex((p) => p.index === e.gamepad.index)
+      const lost = pads.findIndex((p) => p.index === e.gamepad.index && !p.lost)
       if (lost >= 0) {
-        const left = pads.filter((_, i) => i !== lost)
+        const inVersusMatch = isVersus() && useGameStore.getState().phase === 'match' && useGameStore.getState().matchMode === 'practice'
+        // In a 2-player match keep the seat empty for this controller; elsewhere just forget it.
+        const left = inVersusMatch ? pads.map((p, i) => (i === lost ? { ...p, index: -1, lost: true } : p)) : pads.filter((_, i) => i !== lost)
         usePad.setState({ pads: left })
         notify(`Controller ${lost + 1} disconnected`)
         const fighting = useGameStore.getState().phase === 'match' && useMatchView.getState().state?.phase !== 'matchOver'
@@ -318,7 +331,7 @@ export function GamepadInput() {
           releaseAllHolds()
           setPaused(true)
         }
-        if (!left.length) setActive(false)
+        if (!left.some((p) => !p.lost)) setActive(false)
       }
       if (!connectedPads().length && stop) {
         stop()
@@ -335,6 +348,13 @@ export function GamepadInput() {
     window.addEventListener('pointerdown', onPointer, { passive: true })
     window.addEventListener('keydown', onKey, { passive: true })
     const unsubEvents = onMatchEvent(onEventRumble)
+    // Leaving a match frees seats kept for unplugged controllers.
+    const unsubPhase = useGameStore.subscribe((s, prev) => {
+      if (prev.phase === 'match' && s.phase !== 'match') {
+        const { pads } = usePad.getState()
+        if (pads.some((p) => p.lost)) usePad.setState({ pads: pads.filter((p) => !p.lost) })
+      }
+    })
     // Stop any rumble when the fight is paused or left.
     const unsubPause = useMatchUi.subscribe((s, prev) => {
       if (s.paused && !prev.paused) for (const g of connectedPads()) void g.vibrationActuator?.reset?.()?.catch(() => {})
@@ -346,6 +366,7 @@ export function GamepadInput() {
       window.removeEventListener('pointerdown', onPointer)
       window.removeEventListener('keydown', onKey)
       unsubEvents()
+      unsubPhase()
       unsubPause()
       stop?.()
     }

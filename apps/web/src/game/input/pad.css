@@ -20,3 +20,10 @@ html.pad-nav .menu__field:focus-within { box-shadow: inset 0 0 0 2.5px var(--sun
 .menu__pad { margin: 2px 0 0; font-size: 13px; line-height: 1.45; opacity: 0.85; text-shadow: 0 1px 6px rgba(13, 7, 24, 0.9); }
 .menu__pad kbd, .help__pad kbd { font: inherit; font-weight: 800; color: var(--sun); }
 .help__pad { margin: 10px 0 0; font-size: 13px; line-height: 1.5; opacity: 0.9; }
+
+/* Two controllers: "Vs Bot" and "2 Players" share the main button's row. */
+.menu__duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.menu__duo .btn { padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+
+/* Sideways phones: the compact menu has no room for the hint (the help panel still has it). */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .menu__pad { display: none; } }

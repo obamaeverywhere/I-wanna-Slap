@@ -38,7 +38,11 @@ export function AudioDirector() {
 
   // Unlock on first gesture (and resume on later ones if the browser suspended us).
   useEffect(() => {
-    const unlock = () => unlockAudio()
+    // Only real gestures: browsers refuse sound for scripted events (the controller's menu keys are
+    // scripted), and a context made outside a gesture stays suspended and queues sounds for later.
+    const unlock = (e: Event) => {
+      if (e.isTrusted) unlockAudio()
+    }
     const opts = { capture: true, passive: true } as const
     window.addEventListener('pointerdown', unlock, opts)
     window.addEventListener('keydown', unlock, opts)

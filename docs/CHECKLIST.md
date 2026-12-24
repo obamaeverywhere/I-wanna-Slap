@@ -137,10 +137,11 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 
 ## Game controllers 2026-12-25
 - ✅ Fights with a controller in practice and online, through the same input path and bindings table as the keyboard (`game/input/GamepadInput.tsx`, `padMap.ts`). The stick has hysteresis, so a resting stick doesn't spam the server.
-- ✅ Menus by controller everywhere (main menu, lobby, pause, Controls, results, character editor): D-pad/stick moves focus by screen position, A chooses, B goes back, Start pauses. Sliders move with left/right.
-- ✅ Safety: a controller is only used after its first button press, and that press does nothing else. A press is used once. The results screen ignores presses for 0.9 s, so mashing can't hit Rematch. Unplugging mid-fight pauses.
+- ✅ Menus by controller (main menu, lobby and room, pause, Controls, results, character editor tabs, sliders and swatches): D-pad/stick moves focus by screen position, A chooses, B goes back, Start pauses. Sliders move with left/right. The photo file chooser and the custom-colour picker open system windows that need a real click or tap.
+- ✅ Safety: a controller is only used after its first button press, and that press does nothing else. A press is used once (the A or B that closes a menu doesn't also jump or dodge). The results screen ignores presses for 0.9 s, so mashing can't hit Rematch. Unplugging mid-fight pauses; in 2-player mode the controller gets its seat back when plugged in again.
+- ✅ Sound starts only on a real click, tap or key press (controller presses and the controller's scripted menu keys can't unlock it in browsers); a notice asks controller players to click or tap once.
 - ✅ Rumble on hits, blocks and K.O. (Chrome/Edge; Firefox has no rumble API). Touch buttons hide while a controller is in use. Xbox, PlayStation and Nintendo button names in the help, pause and menu hints.
-- ✅ Same-screen 2 players with two controllers (`game/practice/versus.ts`): P1/P2 labels, "<name> WINS!" results, no bot.
-- ✅ Tested with simulated controllers in a test browser (31 checks), an online match driven by a simulated controller, and 13 mapping unit tests (`npm test` now includes the web app).
+- ✅ Same-screen 2 players with two controllers (`game/practice/versus.ts`): "Vs Bot" and "2 Players" share the main button row, P1/P2 labels, round and match results name the winner, no bot.
+- ✅ Tested with simulated controllers in a test browser (36 checks, twice clean, plus 5 for the character editor), an online match driven by a simulated controller, the menu at 3 screen sizes with 1 and 2 controllers, and 13 mapping unit tests (`npm test` now includes the web app).
 - ⬜ **Not tested with a real controller.** Unusual pads that report a non-standard layout may have mixed-up buttons; the Controls panel says so when that happens.
 - ⬜ In the character editor B does nothing (its only "back" is Cancel, which throws edits away); use Save & back or Cancel. Text fields (names) can't be typed with a controller. The slap-reach arc is only drawn for player 1 in 2-player mode. Browsers may need one click or tap before playing sound; a notice says so.

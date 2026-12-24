@@ -43,7 +43,7 @@ export function MainMenu() {
     setVersus(false);
     startMatch("practice", [player, withBotName(rival)]);
   };
-  const padCount = usePad((s) => s.pads.length);
+  const padCount = usePad((s) => s.pads.filter((p) => !p.lost).length);
   const padKind = usePad((s) => s.pads[0]?.kind ?? null);
   // Two controllers: player 2 takes the rival on stage, named from the same field.
   const startVersus = () => {
@@ -75,16 +75,23 @@ export function MainMenu() {
         </div>
 
         <nav className="menu__actions">
-          <button
-            className="btn btn--primary"
-            onClick={startPractice}
-            autoFocus
-          >
-            Practice vs Bot
-          </button>
-          {padCount >= 2 && (
-            <button className="btn btn--primary" onClick={startVersus}>
-              2 Players · same screen
+          {padCount >= 2 ? (
+            // Side by side, so the menu doesn't grow (it is already tight on sideways phones).
+            <div className="menu__duo">
+              <button className="btn btn--primary" onClick={startPractice} autoFocus>
+                Vs Bot
+              </button>
+              <button className="btn btn--primary" onClick={startVersus} aria-label="2 Players on one screen">
+                2 Players
+              </button>
+            </div>
+          ) : (
+            <button
+              className="btn btn--primary"
+              onClick={startPractice}
+              autoFocus
+            >
+              Practice vs Bot
             </button>
           )}
           <label className="menu__field">
@@ -128,9 +135,9 @@ export function MainMenu() {
         </nav>
         {padKind && (
           <p className="menu__pad">
-            🎮 D-pad to move · <kbd>{PAD_LABELS[padKind].south}</kbd> to choose ·{" "}
+            🎮 <kbd>{PAD_LABELS[padKind].south}</kbd> choose ·{" "}
             <kbd>{PAD_LABELS[padKind].east}</kbd> back
-            {padCount < 2 && " · connect a 2nd controller for 2 players"}
+            {padCount < 2 && " · add a 2nd controller for 2 players"}
           </p>
         )}
       </section>

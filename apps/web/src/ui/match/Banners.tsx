@@ -5,6 +5,9 @@
  * sim events only refine round-end details and drive the transient callouts.
  */
 import { GAME_NAME } from '../../game/brand'
+import { isVersus } from '../../game/practice/versus'
+
+const isVersusMatch = () => isVersus() && useGameStore.getState().matchMode === 'practice'
 import { useEffect, useRef, useState } from 'react'
 import { COUNTDOWN_SECONDS, ROUNDS_TO_WIN, TICK_RATE, type FighterIndex, type MatchState, type SimEvent } from '@slap/shared'
 import { onMatchEvent, useMatchView } from '../../game/matchView'
@@ -89,7 +92,8 @@ export function CenterBanner() {
       tone = 'draw'
     } else {
       big = reason === 'ko' ? koLine : 'সময় শেষ!'
-      small = winner === localIndex ? 'এই রাউন্ড তোমার!' : `এই রাউন্ড জিতলো ${nameOf(winner)}`
+      // "Yours" only makes sense with one person playing; on one screen with two players, name the winner.
+      small = winner === localIndex && !isVersusMatch() ? 'এই রাউন্ড তোমার!' : `এই রাউন্ড জিতলো ${nameOf(winner)}`
       tone = reason === 'ko' ? 'ko' : 'time'
     }
   }
