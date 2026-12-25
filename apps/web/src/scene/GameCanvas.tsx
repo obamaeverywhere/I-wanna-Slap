@@ -3,7 +3,9 @@ import { Canvas } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
 import { PCFShadowMap } from 'three'
 import { useGameStore } from '../state/gameStore'
-import { Arena } from './arena/Arena'
+import { ArenaScene } from './arena/ArenaScene'
+import { ARENA_LOOKS } from './arena/looks'
+import { useArena } from '../game/arenas'
 import { Lighting } from './arena/Lighting'
 import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
@@ -67,15 +69,14 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
       camera={{ fov: 34, near: 0.1, far: 120, position: [0, 2, 8] }}
       onCreated={({ gl }) => onCanvas(gl.domElement)}
     >
-      <color attach="background" args={['#0d0718']} />
-      <fog attach="fog" args={['#0d0718', 14, 34]} />
+      <ArenaAtmosphere />
       <PerformanceMonitor
         onDecline={() => setDprScale((s) => Math.max(0.6, s - 0.15))}
         onIncline={() => setDprScale((s) => Math.min(1, s + 0.1))}
       />
       <Suspense fallback={null}>
         <Lighting />
-        <Arena />
+        <ArenaScene />
         <Fighters />
         {phase === 'creator' && <CreatorPreview />}
         {phase === 'match' && <ReachMarker />}
@@ -84,5 +85,16 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
       </Suspense>
       <CameraRig />
     </Canvas>
+  )
+}
+
+/** Background colour and fog of the current arena. */
+function ArenaAtmosphere() {
+  const look = ARENA_LOOKS[useArena((s) => s.current)]
+  return (
+    <>
+      <color attach="background" args={[look.background]} />
+      <fog attach="fog" args={[look.fog.color, look.fog.near, look.fog.far]} />
+    </>
   )
 }

@@ -145,3 +145,11 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ Tested with simulated controllers in a test browser (36 checks, twice clean, plus 5 for the character editor), an online match driven by a simulated controller, the menu at 3 screen sizes with 1 and 2 controllers, and 13 mapping unit tests (`npm test` now includes the web app).
 - ⬜ **Not tested with a real controller.** Unusual pads that report a non-standard layout may have mixed-up buttons; the Controls panel says so when that happens.
 - ⬜ In the character editor B does nothing (its only "back" is Cancel, which throws edits away); use Save & back or Cancel. Text fields (names) can't be typed with a controller. The slap-reach arc is only drawn for player 1 in 2-player mode. Browsers may need one click or tap before playing sound; a notice says so.
+
+## Arenas 2026-12-25
+- ✅ Three new arenas built in code (no downloaded models or images): Rooftop at dusk (pati mat, water tank, washing line, kites, city skyline), Tea Stall at night (chalk ring, tea stall with steaming kettle, rickshaw, sodium lamp, shops with Bangla signboards, tangled wires) and Wedding Hall (striped tent, fairy-light curtains, marigold garlands, couple's stage with "শুভ বিবাহ", guest tables). Each has its own lights, sky, fog and crowd layout.
+- ✅ Same fighting floor size in every arena, so the choice never changes the fight.
+- ✅ Menu: **Arena** button (beside Graphics, so the menu doesn't grow) cycles the four arenas and Random; the scene behind the menu changes straight away. Saved on the device. Random picks a different arena each match. Works with a controller.
+- ✅ Tested in a test browser: cycling, the scene changing, saving across reloads, Random across matches, Low graphics in every arena, menu fit at 3 screen sizes, fights in each arena; no errors.
+- ⬜ Online, each player sees their own arena (not synced through the server).
+- ⬜ Frame rate in the new arenas is untested on real phones (Low graphics uses fewer buildings, kites, lights and spectators).

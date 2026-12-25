@@ -9,7 +9,8 @@ import { Crowd, STANDS } from './Crowd'
 export const STAGE_RADIUS = 4.2
 const FLOOR_Y = -0.6
 
-export function Arena() {
+/** The original neon slap stadium: raised stage, tiered stands, big screen, light truss. */
+export function StadiumArena() {
   const quality = useGameStore((s) => s.quality)
   return (
     <group>
