@@ -53,7 +53,8 @@ export class Governor {
     if (this.elapsed < WINDOW_MS) return false
     const fps = (this.frames * 1000) / this.elapsed
     // Every frame the same length means a clock sets the pace; a struggling device is uneven.
-    const steady = this.longest < this.shortest * 1.25
+    // Outside fights a wrong guess costs nothing, so there it accepts the wobble of a capped browser.
+    const steady = this.longest < this.shortest * (mayRaise ? 1.7 : 1.25)
     this.restart()
     if (this.settle > 0) {
       this.settle-- // the window right after a change measures the change itself
@@ -73,10 +74,10 @@ export class Governor {
       this.probe = null
       if (fps < low * 0.92) return this.go(LAST_LEVEL) // the lower level did help
       // Something else sets the pace (a 30 or 50 Hz screen, the browser): keep the sharp picture.
-      this.goal = Math.min(GOAL_FPS, fps * 0.9)
+      this.goal = Math.min(GOAL_FPS, fps * 0.8)
       return false
     }
-    if (this.goal < GOAL_FPS && fps > this.goal * 1.3) this.goal = GOAL_FPS
+    if (this.goal < GOAL_FPS && fps > this.goal * 1.7) this.goal = GOAL_FPS
 
     if (fps < this.goal) {
       this.good = 0

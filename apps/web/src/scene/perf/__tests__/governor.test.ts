@@ -47,6 +47,19 @@ describe('Governor', () => {
     }
   })
 
+  it('gets back to full sharpness in the menu of a browser that wobbles around 30, and stays there', () => {
+    const g = new Governor()
+    let n = 0
+    const wobble = [33, 27, 41, 30, 36, 26, 38, 32, 34, 28, 29, 33, 40, 31]
+    const run = (frames: number, fight: boolean) => {
+      for (let i = 0; i < frames; i++) g.frame(wobble[n++ % wobble.length]!, !fight)
+    }
+    run(600, false)
+    expect(g.level).toBe(0)
+    run(1500, true)
+    expect(g.level).toBe(0)
+  })
+
   it('stays low when full sharpness really is slower', () => {
     const g = new Governor()
     let hot = false

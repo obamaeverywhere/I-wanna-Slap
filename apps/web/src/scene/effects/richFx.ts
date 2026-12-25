@@ -5,14 +5,12 @@
  * the first time the frame rate drops. Low never uses them.
  */
 import { create } from 'zustand'
+import { isStrongGpu } from './gpu'
 import { useGameStore } from '../../state/gameStore'
 
 const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches === true
-/** DEV only, for speed tests: `?plain` starts without the extras. */
-const plain = () => import.meta.env.DEV && new URLSearchParams(window.location.search).has('plain')
-
-/** Browsers may blur the name ("GeForce GTX 980, or similar"), which is still enough to tell. */
-export const isStrongGpu = (name: string) => /nvidia|geforce|quadro|radeon (rx|pro)|apple m\d/i.test(name)
+/** DEV only, for tests: `?plain` starts without the extras, `?rich` with them on any graphics chip. */
+const flag = (name: string) => import.meta.env.DEV && new URLSearchParams(window.location.search).has(name)
 
 function gpuName(): string {
   try {
@@ -27,7 +25,7 @@ function gpuName(): string {
   }
 }
 
-const useRichStore = create<{ allowed: boolean }>()(() => ({ allowed: !isTouchDevice() && !plain() && isStrongGpu(gpuName()) }))
+const useRichStore = create<{ allowed: boolean }>()(() => ({ allowed: flag('rich') || (!isTouchDevice() && !flag('plain') && isStrongGpu(gpuName())) }))
 
 export const useRichFx = (): boolean => {
   const high = useGameStore((s) => s.quality === 'high')

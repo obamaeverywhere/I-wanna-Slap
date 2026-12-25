@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { PCFShadowMap } from 'three'
 import { useGameStore } from '../state/gameStore'
 import { ArenaScene } from './arena/ArenaScene'
@@ -84,7 +84,6 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
       <ArenaAtmosphere />
       <FrameStart />
       <FramePace />
-      <ShadowPace />
       <Suspense fallback={null}>
         <Lighting />
         <ArenaScene />
@@ -130,24 +129,6 @@ function FramePace() {
       }
     }
     feedFrame(dt * 1000, !fighting)
-  })
-  return null
-}
-
-/** Below full sharpness, shadows are redrawn every second frame: nobody sees it, and it saves drawing both fighters again. */
-function ShadowPace() {
-  const gl = useThree((s) => s.gl)
-  const halve = useSharpness((s) => s.level > 0)
-  const odd = useRef(false)
-  useEffect(() => {
-    gl.shadowMap.autoUpdate = !halve
-    return () => {
-      gl.shadowMap.autoUpdate = true
-    }
-  }, [gl, halve])
-  useFrame(() => {
-    odd.current = !odd.current
-    if (halve && odd.current) gl.shadowMap.needsUpdate = true
   })
   return null
 }
