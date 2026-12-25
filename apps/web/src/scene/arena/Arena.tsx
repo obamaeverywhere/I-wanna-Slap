@@ -1,35 +1,24 @@
 import { useEffect, useMemo } from 'react'
-import { Sparkles } from '@react-three/drei'
-import { Color, DoubleSide, Quaternion, Vector3 } from 'three'
-import { StaticScenery } from '../perf/StaticScenery'
+import { MeshReflectorMaterial, Sparkles } from '@react-three/drei'
+import { AdditiveBlending, DoubleSide, Quaternion, Vector3 } from 'three'
 import { useGameStore } from '../../state/gameStore'
-import { useRichFx } from '../effects/richFx'
-import { createScreenTexture, createStageTexture } from './textures'
+import { createBeamTexture, createScreenTexture, createStageTexture } from './textures'
 import { Crowd, STANDS } from './Crowd'
-import { glow, LightBeam } from './parts'
-import { Reflector } from './Reflector'
 
 /** Stage radius in world units. Fighters stand inside this disc. */
 export const STAGE_RADIUS = 4.2
 const FLOOR_Y = -0.6
-// Neon strips, brighter than white so they bloom.
-const CYAN = new Color('#38e1ff').multiplyScalar(2.2)
-const PINK = new Color('#ff3d9a').multiplyScalar(2.6)
 
-/** The original neon slap stadium: raised stage, tiered stands, big screen, light truss. */
-export function StadiumArena() {
-  const rich = useRichFx()
+export function Arena() {
   const quality = useGameStore((s) => s.quality)
   return (
     <group>
-      <StaticScenery>
-        <Stage />
-        <Stands />
-        <BigScreen />
-        <LightingRig />
-      </StaticScenery>
-      <Floor mirror={rich} />
+      <Stage />
+      <Floor high={quality === 'high'} />
+      <Stands />
       <Crowd density={quality === 'high' ? 1 : 0.5} />
+      <BigScreen />
+      <LightingRig />
       <Sparkles count={quality === 'high' ? 70 : 30} scale={[9, 5, 7]} position={[0, 3, 0]} size={3} speed={0.25} opacity={0.55} color="#ffe2b8" />
     </group>
   )
@@ -41,17 +30,17 @@ function Stage() {
   return (
     <group>
       {/* Platform body */}
-      <mesh position-y={-0.3}>
+      <mesh position-y={-0.3} receiveShadow castShadow>
         <cylinderGeometry args={[STAGE_RADIUS, STAGE_RADIUS + 0.2, 0.6, 96]} />
         <meshStandardMaterial color="#2a1840" roughness={0.6} metalness={0.2} />
       </mesh>
       {/* Mat surface */}
-      <mesh rotation-x={-Math.PI / 2} position-y={0.002}>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.002} receiveShadow>
         <circleGeometry args={[STAGE_RADIUS, 96]} />
         <meshStandardMaterial map={mat} roughness={0.75} />
       </mesh>
       {/* Padded bumper */}
-      <mesh position-y={0.04} rotation-x={Math.PI / 2}>
+      <mesh position-y={0.04} rotation-x={Math.PI / 2} castShadow receiveShadow>
         <torusGeometry args={[STAGE_RADIUS, 0.13, 16, 128]} />
         <meshPhysicalMaterial color="#ff5a3c" roughness={0.35} clearcoat={0.8} clearcoatRoughness={0.3} />
       </mesh>
@@ -59,19 +48,19 @@ function Stage() {
       {[-0.22, -0.45].map((y, i) => (
         <mesh key={y} position-y={y} rotation-x={Math.PI / 2}>
           <torusGeometry args={[STAGE_RADIUS + 0.05 + (y === -0.45 ? 0.12 : 0.02), 0.025, 8, 128]} />
-          <meshBasicMaterial color={i === 0 ? CYAN : PINK} toneMapped={false} />
+          <meshBasicMaterial color={i === 0 ? '#38e1ff' : '#ff3d9a'} toneMapped={false} />
         </mesh>
       ))}
     </group>
   )
 }
 
-function Floor({ mirror }: { mirror: boolean }) {
+function Floor({ high }: { high: boolean }) {
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={FLOOR_Y}>
+    <mesh rotation-x={-Math.PI / 2} position-y={FLOOR_Y} receiveShadow>
       <circleGeometry args={[40, 64]} />
-      {mirror ? (
-        <Reflector
+      {high ? (
+        <MeshReflectorMaterial
           resolution={512}
           blur={[400, 120]}
           mixBlur={1}
@@ -98,7 +87,7 @@ function Stands() {
       {STANDS.tiers.map((t, i) => (
         <group key={i}>
           {/* Tread */}
-          <mesh rotation-x={-Math.PI / 2} position-y={t.y}>
+          <mesh rotation-x={-Math.PI / 2} position-y={t.y} receiveShadow>
             <ringGeometry args={[t.r, t.r + STANDS.depth, 64, 1, STANDS.arcStart, STANDS.arcLength]} />
             <meshStandardMaterial color={i % 2 ? '#24163a' : '#2c1b46'} roughness={0.8} side={DoubleSide} />
           </mesh>
@@ -109,8 +98,8 @@ function Stands() {
           </mesh>
           {/* Tier-edge light strip */}
           <mesh position-y={t.y + 0.01} rotation-x={-Math.PI / 2}>
-            <ringGeometry args={[t.r - 0.045, t.r + 0.045, 64, 1, STANDS.arcStart, STANDS.arcLength]} />
-            <meshBasicMaterial color={i % 2 ? PINK : CYAN} toneMapped={false} side={DoubleSide} />
+            <ringGeometry args={[t.r - 0.03, t.r + 0.03, 64, 1, STANDS.arcStart, STANDS.arcLength]} />
+            <meshBasicMaterial color={i % 2 ? '#ff3d9a' : '#38e1ff'} toneMapped={false} side={DoubleSide} />
           </mesh>
         </group>
       ))}
@@ -144,6 +133,9 @@ function BigScreen() {
 
 /** Overhead truss with stage lamps and fake volumetric light shafts. */
 function LightingRig() {
+  const beamTex = useMemo(() => createBeamTexture(), [])
+  useEffect(() => () => beamTex.dispose(), [beamTex])
+
   const TRUSS_Y = 8
   const beams = useMemo(() => {
     const colors = ['#ffe6c2', '#ff8fc8', '#8fe8ff', '#ffe6c2', '#ff8fc8', '#8fe8ff']
@@ -177,10 +169,22 @@ function LightingRig() {
           </mesh>
           <mesh position-y={-0.08} rotation-x={Math.PI / 2}>
             <circleGeometry args={[0.24, 20]} />
-            <meshBasicMaterial color={glow(b.color, 3)} toneMapped={false} side={DoubleSide} />
+            <meshBasicMaterial color={b.color} toneMapped={false} side={DoubleSide} />
           </mesh>
           {/* Light shaft: cone pointing down its local -Y, bright at the lamp */}
-          <LightBeam top={0.24} bottom={1.5} length={b.length} color={b.color} opacity={0.3} />
+          <mesh position-y={-b.length / 2}>
+            <cylinderGeometry args={[0.24, 1.5, b.length, 32, 1, true]} />
+            <meshBasicMaterial
+              map={beamTex}
+              color={b.color}
+              transparent
+              opacity={0.13}
+              blending={AdditiveBlending}
+              depthWrite={false}
+              side={DoubleSide}
+              toneMapped={false}
+            />
+          </mesh>
         </group>
       ))}
     </group>

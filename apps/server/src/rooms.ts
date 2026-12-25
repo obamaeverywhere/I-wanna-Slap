@@ -5,20 +5,16 @@
  */
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import {
-  ARENA_IDS,
   MAX_INTENTS_PER_SECOND,
   PROTOCOL_VERSION,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   createInputBuffer,
   createMatch,
-  isArenaChoice,
   sanitizeAppearance,
   stepMatch,
 } from '@slap/shared'
 import type {
-  ArenaChoice,
-  ArenaId,
   CharacterAppearance,
   FighterIndex,
   InputBuffer,
@@ -58,11 +54,6 @@ export interface Room {
   status: RoomStatus
   seats: [Seat | null, Seat | null]
   match: MatchState | null
-  /** What the creator picked, and the arena it currently stands for ('random' rolls per match). */
-  arenaChoice: ArenaChoice
-  arena: ArenaId
-  /** Limits arena changes: each one makes the other player's device rebuild the scene. */
-  arenaBucket: TokenBucket
   /** Clock time of the last meaningful activity (used by the idle TTL). */
   lastActivity: number
 }
@@ -194,7 +185,7 @@ export class RoomManager {
         wantsRematch: s.wantsRematch,
       })
     }
-    return { code: room.code, status: room.status, players, arena: room.arena, arenaChoice: room.arenaChoice }
+    return { code: room.code, status: room.status, players }
   }
 
   /** The match only advances while playing with both players connected. */
@@ -215,18 +206,7 @@ export class RoomManager {
     if (this.rooms.size >= this.maxRooms) return fail('RATE_LIMITED')
 
     const code = this.newCode()
-    const wanted = own(req, 'arena')
-    const arenaChoice: ArenaChoice = isArenaChoice(wanted) ? wanted : 'stadium'
-    const room: Room = {
-      code,
-      status: 'waiting',
-      seats: [null, null],
-      match: null,
-      arenaChoice,
-      arena: arenaChoice === 'random' ? this.rollArena() : arenaChoice,
-      arenaBucket: new TokenBucket(6, 2, this.now),
-      lastActivity: this.now(),
-    }
+    const room: Room = { code, status: 'waiting', seats: [null, null], match: null, lastActivity: this.now() }
     const seat = this.newSeat(0, appearance, socketId)
     room.seats[0] = seat
     this.rooms.set(code, room)
@@ -306,20 +286,6 @@ export class RoomManager {
     seat.ready = ready
     room.lastActivity = this.now()
     if (!this.maybeStart(room)) this.hooks.state(room)
-  }
-
-  /** Only the room's creator (seat 0) picks the arena, and never during a match. */
-  setArena(socketId: string, req: unknown): void {
-    const b = this.bindings.get(socketId)
-    if (!b || b.index !== 0 || !isPlainObject(req)) return
-    const choice = own(req, 'arena')
-    const { room } = b
-    if (!isArenaChoice(choice) || choice === room.arenaChoice || room.status === 'playing') return
-    if (!room.arenaBucket.take()) return
-    room.arenaChoice = choice
-    room.arena = choice === 'random' ? this.rollArena(room.arena) : choice
-    room.lastActivity = this.now()
-    this.hooks.state(room)
   }
 
   rematch(socketId: string): void {
@@ -431,7 +397,6 @@ export class RoomManager {
 
   private startMatch(room: Room): void {
     room.status = 'playing'
-    if (room.arenaChoice === 'random') room.arena = this.rollArena(room.arena)
     room.match = createMatch({ seed: this.randomSeed() >>> 0 })
     room.lastActivity = this.now()
     for (const s of room.seats) {
@@ -473,11 +438,6 @@ export class RoomManager {
       intentBucket: new TokenBucket(MAX_INTENTS_PER_SECOND, MAX_INTENTS_PER_SECOND, this.now),
       disconnectedAt: null,
     }
-  }
-
-  private rollArena(not?: ArenaId): ArenaId {
-    const pool = ARENA_IDS.filter((a) => a !== not)
-    return pool[this.randomInt(pool.length)]!
   }
 
   private newCode(): string {

@@ -623,6 +623,7 @@ class FigureMesh extends SkinnedMesh {
 
 export interface Figure {
   mesh: SkinnedMesh
+  outline: SkinnedMesh
   decal: SkinnedMesh
   /** Connects the meshes to the rig's bone groups (once they are mounted). */
   bind(b: RigBones, a: CharacterAppearance): void
@@ -641,11 +642,14 @@ const MID: [SkinBone, BoneName, BoneName, Quaternion][] = [
   ['RightKneeMid', 'RightUpLeg', 'RightLeg', identity],
 ]
 
-export function createFigure(geometry: BufferGeometry, toon: Material, number: Material): Figure {
+export function createFigure(geometry: BufferGeometry, toon: Material, ink: Material, number: Material): Figure {
   const mesh = new FigureMesh(geometry, toon)
+  const outline = new SkinnedMesh(geometry, ink)
   const decal = new SkinnedMesh(numberGeometry(), number)
+  mesh.castShadow = mesh.receiveShadow = true
+  decal.receiveShadow = true
   decal.renderOrder = 1
-  for (const m of [mesh, decal]) m.frustumCulled = false
+  for (const m of [mesh, outline, decal]) m.frustumCulled = false
   const inverses = BONES.map(() => new Matrix4())
   let skeleton: Skeleton | null = null
 
@@ -682,6 +686,7 @@ export function createFigure(geometry: BufferGeometry, toon: Material, number: M
 
   return {
     mesh,
+    outline,
     decal,
     setProportions,
     bind(b, a) {
@@ -695,7 +700,7 @@ export function createFigure(geometry: BufferGeometry, toon: Material, number: M
       // Skeleton only reads matrixWorld, so the rig's plain groups work as bones.
       skeleton?.dispose()
       skeleton = new Skeleton(BONES.map((n) => helpers.get(n) ?? b[n as BoneName]) as unknown as Bone[], inverses)
-      for (const m of [mesh, decal]) m.bind(skeleton, new Matrix4())
+      for (const m of [mesh, outline, decal]) m.bind(skeleton, new Matrix4())
     },
     dispose() {
       skeleton?.dispose()

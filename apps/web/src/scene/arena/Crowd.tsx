@@ -13,7 +13,6 @@ import { onMatchEvent } from '../../game/matchView'
 import { prefersReducedMotion } from '../camera/cameraFx'
 import { createFanGeometry, LOOK } from './crowd/fanGeometry'
 import { createCrowdUniforms, createFanMaterial, createPropMaterial, LOOKS_WITH_WEIGHT, POSE, type CrowdUniforms } from './crowd/crowdMaterial'
-import { createBlobMaterial } from './blobShadow'
 import { createFlagTexture, createSignTexture, FLAG_CLOTH_U, SIGNS } from './crowd/propTextures'
 
 /** Seating layout shared by the stands geometry and the crowd placement. */
@@ -26,24 +25,6 @@ export const STANDS = {
   tiers: [0, 1, 2, 3].map((k) => ({ r: 8 + k * 1.4, y: -0.1 + k * 0.6 })),
 } as const
 
-/**
- * Where spectators go: arcs around the stage or straight rows. Everyone faces the stage centre.
- * `props` allows signs and flags in that row (keep them out of rows right behind the fighters).
- */
-export type SeatRow =
-  | { kind: 'arc'; r: number; y: number; start: number; length: number; props?: boolean }
-  | { kind: 'line'; from: [number, number]; to: [number, number]; y: number; props?: boolean }
-
-/** The stadium's tiers as seat rows. */
-export const STADIUM_ROWS: SeatRow[] = STANDS.tiers.map((t, i) => ({
-  kind: 'arc',
-  r: t.r + STANDS.depth * 0.55,
-  y: t.y,
-  start: STANDS.arcStart,
-  length: STANDS.arcLength,
-  props: i > 0,
-}))
-
 interface Fan {
   x: number
   y: number
@@ -54,9 +35,6 @@ interface Fan {
   anim: [number, number, number, number]
   look: number
   pose: number
-  /** 0 plain, 1 stripes, 2 checks, 3 panjabi */
-  shirt: number
-  lungi: boolean
 }
 
 const CLOTHES = ['#ff5a3c', '#38e1ff', '#ffd23f', '#ff3d9a', '#7c5cff', '#1fb5a3', '#f4f1ea', '#ff7a3d', '#0b8a5f', '#d9243d']
@@ -73,49 +51,37 @@ function pickLook(): number {
   return LOOK.short
 }
 
-function seatFans(rows: readonly SeatRow[], density: number, spacingScale: number, size: number): Fan[] {
+function seatFans(density: number): Fan[] {
   const list: Fan[] = []
-  const spacing = (0.62 * spacingScale * size) / Math.sqrt(density)
-  for (const row of rows) {
-    const length = row.kind === 'arc' ? row.length * row.r : Math.hypot(row.to[0] - row.from[0], row.to[1] - row.from[1])
-    const count = Math.max(1, Math.floor(length / spacing))
+  const spacing = 0.62 / Math.sqrt(density)
+  STANDS.tiers.forEach((tier, row) => {
+    const r = tier.r + STANDS.depth * 0.55
+    const count = Math.floor((STANDS.arcLength * r) / spacing)
     let sinceProp = 3
     for (let i = 0; i < count; i++) {
       if (Math.random() < 0.06) continue // a few empty seats look more natural
-      const t = (i + 0.5 + (Math.random() - 0.5) * 0.35) / count
-      let x: number
-      let z: number
-      if (row.kind === 'arc') {
-        const a = row.start + t * row.length
-        x = Math.cos(a) * row.r
-        z = -Math.sin(a) * row.r
-      } else {
-        x = row.from[0] + (row.to[0] - row.from[0]) * t
-        z = row.from[1] + (row.to[1] - row.from[1]) * t
-      }
-      // Props are spaced out and only in rows that allow them.
+      const a = STANDS.arcStart + ((i + 0.5 + (Math.random() - 0.5) * 0.35) / count) * STANDS.arcLength
+      const x = Math.cos(a) * r
+      const z = -Math.sin(a) * r
+      // Props are spaced out and never in the front row, where they would sit right behind the fighters.
       let pose: number = Math.random() < 0.45 ? POSE.clap : Math.random() < 0.2 ? POSE.cheer : POSE.calm
       sinceProp++
-      if (row.props && sinceProp > 3 && Math.random() < 0.3) {
+      if (row > 0 && sinceProp > 3 && Math.random() < 0.3) {
         pose = Math.random() < 0.5 ? POSE.sign : POSE.flag
         sinceProp = 0
       }
-      const look = pickLook()
-      const shirt = Math.random()
       list.push({
         x,
-        y: row.y,
+        y: tier.y,
         z,
         yaw: Math.atan2(-x, -z), // face the stage centre
-        scale: (0.88 + Math.random() * 0.24) * size,
+        scale: 0.88 + Math.random() * 0.24,
         anim: [Math.random() * Math.PI * 2, 5 + Math.random() * 4, pose === POSE.cheer ? 0.1 + Math.random() * 0.08 : 0.015, 0.12 + Math.random() * 0.6],
-        look,
+        look: pickLook(),
         pose,
-        shirt: shirt < 0.4 ? 0 : shirt < 0.62 ? 1 : shirt < 0.8 ? 2 : 3,
-        lungi: Math.random() < (look === LOOK.scarf || look === LOOK.long || look === LOOK.bun ? 0.7 : 0.35), // long skirt or lungi
       })
     }
-  }
+  })
   return list
 }
 
@@ -138,18 +104,18 @@ function instanced(geometry: BufferGeometry, material: Material, fans: Fan[]): I
   return mesh
 }
 
-function buildFans(fans: Fan[], u: CrowdUniforms, detail: number, brightness: number): InstancedMesh {
+function buildFans(fans: Fan[], u: CrowdUniforms, detail: number): InstancedMesh {
   const g = createFanGeometry(detail)
   const c = new Color()
   const colours = (choose: (f: Fan) => string, dim: number) => {
     const data = new Float32Array(fans.length * 3)
-    fans.forEach((f, i) => c.set(choose(f)).multiplyScalar(Math.min(1, dim * brightness) * (0.85 + Math.random() * 0.3)).toArray(data, i * 3))
+    fans.forEach((f, i) => c.set(choose(f)).multiplyScalar(dim * (0.85 + Math.random() * 0.3)).toArray(data, i * 3))
     return new InstancedBufferAttribute(data, 3)
   }
   g.setAttribute('iSkin', colours(() => pick(SKIN), DIM.skin))
   g.setAttribute('iShirt', colours(() => pick(CLOTHES), DIM.clothes))
   g.setAttribute('iHair', colours((f) => (f.look === LOOK.scarf || f.look === LOOK.cap ? pick(CLOTHES) : pick(HAIR)), DIM.hair))
-  g.setAttribute('iStyle', new InstancedBufferAttribute(new Float32Array(fans.flatMap((f) => [f.look, f.pose, f.shirt, f.lungi ? 1 : 0])), 4))
+  g.setAttribute('iStyle', new InstancedBufferAttribute(new Float32Array(fans.flatMap((f) => [f.look, f.pose])), 2))
   return instanced(g, createFanMaterial(u), fans)
 }
 
@@ -179,12 +145,6 @@ function buildFlags(fans: Fan[], u: CrowdUniforms) {
   const mat = createPropMaterial(u, map, 1, true)
   mat.color.setScalar(0.6)
   return { mesh: instanced(g, mat, fans), map }
-}
-
-/** Soft dark spots under the feet, so spectators stand on the ground instead of floating. */
-function buildFeetShadows(fans: Fan[]): InstancedMesh {
-  const g = new PlaneGeometry(0.95, 0.8).rotateX(-Math.PI / 2).translate(0, 0.012, 0.02)
-  return instanced(g, createBlobMaterial(0.6), fans)
 }
 
 /** Phone and camera flashes: rare sparkles that multiply when something big happens. */
@@ -226,30 +186,18 @@ void main() {
   return points
 }
 
-export interface CrowdProps {
-  density?: number
-  rows?: readonly SeatRow[]
-  /** Brightness of the spectators (1 = the stadium's dimmed look). */
-  brightness?: number
-  /** Gaps between spectators (1 = shoulder to shoulder as in the stadium). */
-  spacing?: number
-  /** Spectator size: about 1.1 units tall at 1; ground-level crowds near the camera need more. */
-  size?: number
-}
-
-export function Crowd({ density = 1, rows = STADIUM_ROWS, brightness = 1, spacing = 1, size = 1 }: CrowdProps) {
+export function Crowd({ density = 1 }: { density?: number }) {
   const uniforms = useMemo(createCrowdUniforms, [])
   const excitement = useRef(0)
 
   const crowd = useMemo(() => {
-    // The stadium's hundreds of small, far fans are built coarser: at full detail they were most of the picture's triangles.
-    const fans = seatFans(rows, density, spacing, size)
+    const fans = seatFans(density)
     const signs = buildSigns(fans.filter((f) => f.pose === POSE.sign), uniforms)
     const flags = buildFlags(fans.filter((f) => f.pose === POSE.flag), uniforms)
     // Flashing lights are left out for people who asked their device for less motion.
     const flashes = prefersReducedMotion() ? [] : [buildFlashes(fans, uniforms)]
-    return { objects: [buildFans(fans, uniforms, size > 1.2 ? (density < 1 ? 0.65 : 1) : 0.5, brightness), buildFeetShadows(fans), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
-  }, [density, rows, brightness, spacing, size, uniforms])
+    return { objects: [buildFans(fans, uniforms, density < 1 ? 0.65 : 1), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
+  }, [density, uniforms])
 
   useEffect(
     () => () => {

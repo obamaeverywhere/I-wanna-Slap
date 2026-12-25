@@ -201,19 +201,6 @@ export class WordPool {
     this.pose(slot)
   }
 
-  /** One invisible draw of every slot, so its picture and shader are on the GPU before the first line. */
-  warm(): void {
-    for (const s of this.slots) {
-      if (s.sprite.visible) continue
-      s.age = 0
-      s.life = 0.05
-      s.scale = 0.0001 // far smaller than a pixel
-      s.baseX = s.baseZ = 0
-      s.baseY = 1
-      s.sprite.visible = true
-    }
-  }
-
   update(dt: number, camera: Camera): void {
     camera.getWorldPosition(tmp)
     for (const s of this.slots) {

@@ -32,13 +32,11 @@
 | --- | --- |
 | `App.tsx`, `state/gameStore.ts`, `config.ts` | Integration. Phases (`menu`, `creator`, `lobby`, `match`), the selected fighters, quality, and the server URL. |
 | `game/matchView.ts` | Integration. The match state store, event bus and intent sink. |
-| `game/arenas.ts`, `scene/arena/` | Arena choice (saved per device) and one scene per arena (`StadiumArena`, `RooftopArena`, `TeaStallArena`, `WeddingArena`), switched by `ArenaScene`. Lights, sky and fog per arena in `looks.ts`; shared pieces in `parts.tsx`; drawn textures in `sceneryTextures.ts`. The crowd takes a seating layout per arena. |
 | `game/practice/`, `game/input/`, `ui/match/` | Practice driver (sim + bot, or a second controller in 2-player mode), keyboard, touch and game controller input (`GamepadInput.tsx`, mapping in `padMap.ts`, menu navigation in `padNav.ts`), match HUD, results, pause. |
 | `net/`, `ui/lobby/` | Online session (socket, snapshots, interpolation, reconnect) and the lobby UI. |
 | `creator/`, `photo/`, `scene/characters/parts/`, `ProceduralCharacter.tsx` | Character creator, on-device photo colour sampling, and character meshes. |
 | `scene/characters/animation/` | Per-action animation, blending and facial reactions, timed from the shared frame data. |
-| `scene/effects/`, `scene/camera/cameraFx.ts`, `audio/` | Particles, comic words, shake/focus/slow-mo, post-processing (`PostFX.tsx`; the costly extras are gated by `richFx.ts`), and synthesised audio. |
-| `scene/perf/`, `game/matchClock.ts` | Smoothness: merged static scenery, sharpness that follows the frame rate, exact position following, and the match step that runs just before each drawn frame. |
+| `scene/effects/`, `scene/camera/cameraFx.ts`, `audio/` | Particles, comic words, shake/focus/slow-mo, post-processing, and synthesised audio. |
 | `scene/arena/`, `scene/camera/CameraRig.tsx`, `scene/Fighters.tsx`, `scene/GameCanvas.tsx` | Arena, camera direction and canvas setup. |
 
 ## Rules that keep modules independent

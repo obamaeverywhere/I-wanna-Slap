@@ -20,7 +20,6 @@ import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
 import {
   PROTOCOL_VERSION,
-  type ArenaChoice,
   type ClientToServerEvents,
   type FighterIndex,
   type Intent,
@@ -29,7 +28,6 @@ import {
   type ServerToClientEvents,
 } from '@slap/shared'
 import { SERVER_URL } from '../config'
-import { useArena } from '../game/arenas'
 import { useGameStore } from '../state/gameStore'
 import type { NetErrorCode } from './errors'
 import { clearSession, getUrlRoomParam, isValidRoomCode, loadSession, normalizeRoomCode, saveSession, setUrlRoom } from './storage'
@@ -335,7 +333,7 @@ function sendOp(op: RoomOp) {
     set({ pending: null, error: { code: res.error, op: res.error === 'ROOM_NOT_FOUND' || res.error === 'ROOM_FULL' ? null : op } })
   }
   const t = s.timeout(ACK_TIMEOUT_MS)
-  if (op.kind === 'create') t.emit('room:create', { version: PROTOCOL_VERSION, appearance, arena: useArena.getState().choice }, onAck)
+  if (op.kind === 'create') t.emit('room:create', { version: PROTOCOL_VERSION, appearance }, onAck)
   else if (op.kind === 'join') t.emit('room:join', { version: PROTOCOL_VERSION, roomCode: op.code, appearance }, onAck)
   else t.emit('room:resume', { version: PROTOCOL_VERSION, roomCode: op.code, playerToken: op.token }, onAck)
 }
@@ -425,11 +423,6 @@ export function cancelPending() {
 
 export function setReady(ready: boolean) {
   if (socket?.connected && useNet.getState().room) socket.emit('room:ready', { ready })
-}
-
-/** Room creator only; the server checks and tells both players. */
-export function setRoomArena(arena: ArenaChoice) {
-  if (socket?.connected && useNet.getState().room) socket.emit('room:arena', { arena })
 }
 
 export function requestRematch() {

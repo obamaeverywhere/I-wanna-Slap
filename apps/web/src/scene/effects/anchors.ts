@@ -7,7 +7,7 @@
  */
 import { Vector3, type Object3D } from 'three'
 import { START_X, type FighterIndex } from '@slap/shared'
-import { fighterX, useMatchView } from '../../game/matchView'
+import { useMatchView } from '../../game/matchView'
 
 const DEFAULT_HEAD_Y = 1.62
 const RESCAN_SEC = 0.75
@@ -30,9 +30,10 @@ export class FighterAnchors {
     if (stale || (this.sinceScan >= RESCAN_SEC && this.heads.length < 2)) this.rescan()
   }
 
-  /** Fighter's X on screen (or its start mark when no match is running). */
+  /** Fighter's sim X (or its start mark when no match is running). */
   fighterX(i: FighterIndex): number {
-    return fighterX(i) ?? (i === 0 ? -START_X : START_X)
+    // Read the store directly (getFighterView allocates; this runs several times per frame).
+    return useMatchView.getState().state?.fighters[i].x ?? (i === 0 ? -START_X : START_X)
   }
 
   facing(i: FighterIndex): 1 | -1 {

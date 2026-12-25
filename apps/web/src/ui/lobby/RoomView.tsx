@@ -1,10 +1,9 @@
 /** Inside a room: code, invite link (copy / share), both players, ready toggle, status, leave. */
 import { GAME_NAME } from '../../game/brand'
 import { useEffect, useRef, useState } from 'react'
-import { RECONNECT_GRACE_SECONDS, type FighterIndex, type ArenaChoice, type RoomPlayerInfo } from '@slap/shared'
+import { RECONNECT_GRACE_SECONDS, type FighterIndex, type RoomPlayerInfo } from '@slap/shared'
 import { useGameStore } from '../../state/gameStore'
-import { arenaLabel, nextArenaChoice } from '../../game/arenas'
-import { leave, requestRematch, setReady, setRoomArena, useNet } from '../../net/netStore'
+import { leave, requestRematch, setReady, useNet } from '../../net/netStore'
 import { inviteLink } from '../../net/storage'
 
 export function RoomView() {
@@ -38,8 +37,6 @@ export function RoomView() {
           return p ? <PlayerCard key={i} player={p} isMe={i === myIndex} /> : <EmptySlot key={i} />
         })}
       </ul>
-
-      {room.arenaChoice && <ArenaRow choice={room.arenaChoice} canChange={myIndex === 0 && connected && room.status !== 'playing'} />}
 
       <p className="lobby__status" role="status" aria-live="polite">
         {statusText}
@@ -76,25 +73,6 @@ export function RoomView() {
         </div>
       </div>
     </>
-  )
-}
-
-/** The room's arena: the creator changes it, the guest sees what was picked. */
-function ArenaRow({ choice, canChange }: { choice: ArenaChoice; canChange: boolean }) {
-  const { name, bangla } = arenaLabel(choice)
-  const text = (
-    <>
-      <span>
-        Arena: <strong>{name}</strong>
-      </span>
-      <span className="btn__hint">{canChange ? 'Change' : <span lang="bn">{bangla}</span>}</span>
-    </>
-  )
-  if (!canChange) return <p className="lobby-arena">{text}</p>
-  return (
-    <button className="btn btn--ghost lobby-arena" onClick={() => setRoomArena(nextArenaChoice(choice))} aria-label={`Arena: ${name}. Press to change.`}>
-      {text}
-    </button>
   )
 }
 

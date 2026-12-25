@@ -3,12 +3,11 @@
  * each sculpted vertex names a palette slot, so a whole fighter draws in one call and recolouring
  * is a uniform update (the creator never recompiles shaders or remounts the rig).
  *
- * Look: a standard PBR base whose direct light wraps softly around the form (no dark side), a slight
- * warm tint in folds and a gentle rim. No drawn outline:
- * rim lights separate fighters from the background (black lines looked uneven and broken, worst on phones).
+ * Look: a standard PBR base whose direct light is remapped to a soft cartoon ramp, warm bounce in
+ * the shadows, baked creases and a gentle rim. On High a dark inverted hull adds an ink outline.
  */
 import { useEffect, useLayoutEffect, useMemo } from 'react'
-import { Color, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three'
+import { BackSide, Color, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three'
 import type { CharacterAppearance } from '@slap/shared'
 import { jerseyNumberTexture } from './textures'
 
@@ -50,17 +49,12 @@ const FINISH: [number, number][] = [
   [0.8, 0],
 ]
 
-/**
- * three's physical lighting with the light wrapped around the form: no hard-edged dark side, just a gentle
- * falloff (a two-tone cartoon ramp was here before; its dark half read as dirty shadows on the fighters).
- */
-export const RAMPED_LIGHTS = ShaderChunk.lights_physical_pars_fragment.replace(
+/** three's physical lighting with N.L bent into a soft two-tone ramp. */
+const RAMPED_LIGHTS = ShaderChunk.lights_physical_pars_fragment.replace(
   'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-  `float rawNL = dot( geometryNormal, directLight.direction );
-	float dotNL = 0.82 * saturate( rawNL );
-	// Fill past the edge of the light, diffuse only (highlights there would sparkle along the silhouette).
-	float wrapNL = saturate( ( rawNL + 0.6 ) / 1.6 );
-	reflectedLight.directDiffuse += 0.42 * wrapNL * wrapNL * ( 1.0 - saturate( rawNL ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );`,
+  `float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
+	float ramp = smoothstep( 0.0, 0.34, dotNL );
+	dotNL = mix( dotNL, 0.2 * ramp + 0.57 * smoothstep( 0.12, 0.6, dotNL ) * ramp, 0.75 );`,
 )
 
 export interface EyeUniforms {
@@ -138,8 +132,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, trimColor, trim );
 diffuseColor.rgb *= 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0022, 0.0022 + trimAA, abs( vSurf.w ) ) );
 diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * uBlush, vSurf.z );
 ${eye ? EYE_PAINT : ''}
-// Folds only get a slight warm tint: anything darker reads as dirt at phone size.
-vec3 creaseTint = mix( diffuseColor.rgb * vec3( 0.9, 0.82, 0.84 ), diffuseColor.rgb, smoothstep( 0.35, 0.95, crease0 ) );
+vec3 creaseTint = mix( diffuseColor.rgb * vec3( 0.62, 0.42, 0.5 ), vec3( 1.0 ) * diffuseColor.rgb, smoothstep( 0.35, 0.95, crease0 ) );
 diffuseColor.rgb = creaseTint;`,
       )
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = uFinish[ slot ].x;${eye ? ' roughnessFactor = mix( roughnessFactor, 0.12, eyeOpen );' : ''}`)
@@ -154,6 +147,23 @@ diffuseColor.rgb = creaseTint;`,
       )
   }
   m.customProgramCacheKey = () => (eye ? 'slap-toon-eye' : 'slap-toon')
+  return m
+}
+
+/** Elbow helper bones (see BONES in figure.ts): the line thins out there so folds stay clean. */
+const ELBOWS = [12, 22]
+
+/** Ink outline: back faces pushed out along the normal. */
+function outlineMaterial(width: number) {
+  const m = new MeshBasicMaterial({ color: '#1a0d1c', side: BackSide, fog: true })
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf;').replace('#include <begin_vertex>', `float ink = ${width.toFixed(4)};
+for ( int i = 0; i < 4; i ++ ) if ( int( skinIndex[ i ] + 0.5 ) == ${ELBOWS[0]} || int( skinIndex[ i ] + 0.5 ) == ${ELBOWS[1]} ) ink *= 1.0 - smoothstep( 0.0, 0.2, skinWeight[ i ] );
+// No line along a top's piped openings, where it would fight with the skin underneath.
+if ( int( surf.x + 0.01 ) == ${SLOT.top} ) ink *= 1.0 - smoothstep( -0.012, 0.0, surf.w );
+vec3 transformed = position + normal * ink;`)
+  }
+  m.customProgramCacheKey = () => `slap-ink-${width}`
   return m
 }
 
@@ -174,6 +184,7 @@ function createMaterials() {
     toon: toonMaterial(shared),
     eyeMatL: toonMaterial(shared, eyeL),
     eyeMatR: toonMaterial(shared, eyeR),
+    ink: outlineMaterial(0.0085),
     mouth: new MeshStandardMaterial({ roughness: 0.6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     lens: new MeshStandardMaterial({ color: '#d8f3ff', roughness: 0.05, transparent: true, opacity: 0.16, depthWrite: false }),
     number: new MeshStandardMaterial({ roughness: 0.85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -225,7 +236,7 @@ export function useCharacterMaterials(a: CharacterAppearance, jerseyNumber: numb
 
   useEffect(
     () => () => {
-      for (const m of [mats.toon, mats.eyeMatL, mats.eyeMatR, mats.mouth, mats.lens, mats.number]) m.dispose()
+      for (const m of [mats.toon, mats.eyeMatL, mats.eyeMatR, mats.ink, mats.mouth, mats.lens, mats.number]) m.dispose()
     },
     [mats],
   )

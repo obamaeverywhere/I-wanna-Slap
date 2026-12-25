@@ -32,45 +32,6 @@ interface MatchViewStore {
   publishedAt: number
 }
 
-/** The tick before `state` and how far (0..1) this frame is between the two. Null: `state` is shown as it is. */
-let motion: { prev: MatchState; alpha: number } | null = null
-/** The writer updates sub-tick time itself, every frame, so nothing is added on top of actionTick here. */
-let exact = false
-
-/** Practice: called every frame, so movement is smooth between the 30 ticks a second. */
-export function setMotion(prev: MatchState, alpha: number) {
-  motion = { prev, alpha }
-  exact = true
-}
-
-/** Online: snapshots are already blended for this frame (net/playback.ts). */
-export function setExactPublishing() {
-  motion = null
-  exact = true
-}
-
-/** Fighters don't slide across a new round, and no real move covers this much in one tick. */
-const MAX_TICK_MOVE = 0.5
-
-function between(index: FighterIndex, key: 'x' | 'y' | 'vy', state: MatchState): number {
-  const now = state.fighters[index][key]
-  if (!motion || motion.prev.round !== state.round) return now
-  const before = motion.prev.fighters[index]
-  if (Math.abs(before.x - state.fighters[index].x) > MAX_TICK_MOVE) return now
-  return before[key] + (now - before[key]) * motion.alpha
-}
-
-/** Where a fighter is drawn this frame. No allocation, for code that runs many times a frame. */
-export function fighterX(index: FighterIndex): number | null {
-  const { state } = useMatchView.getState()
-  return state && between(index, 'x', state)
-}
-
-export function fighterY(index: FighterIndex): number {
-  const { state } = useMatchView.getState()
-  return state ? between(index, 'y', state) : 0
-}
-
 export const useMatchView = create<MatchViewStore>()(() => ({ state: null, localIndex: 0, publishedAt: 0 }))
 
 export function publishMatchState(state: MatchState) {
@@ -84,8 +45,6 @@ export function setLocalIndex(localIndex: FighterIndex) {
 /** Clears match state; characters fall back to showcase idle. */
 export function resetMatchView() {
   useMatchView.setState({ state: null, localIndex: 0, publishedAt: 0 })
-  motion = null
-  exact = false
   intentSink = null
   intentSinkP2 = null
 }
@@ -169,16 +128,14 @@ export function getFighterView(index: FighterIndex): FighterView | null {
   const { state, localIndex, publishedAt } = useMatchView.getState()
   if (!state) return null
   const f = state.fighters[index]
-  const x = between(index, 'x', state)
-  const sinceTick =
-    state.hitstopTicks > 0 ? 0 : exact ? (motion?.alpha ?? 0) * TICK_SECONDS : Math.min(TICK_SECONDS, (performance.now() - publishedAt) / 1000)
+  const sinceTick = state.hitstopTicks > 0 ? 0 : Math.min(TICK_SECONDS, (performance.now() - publishedAt) / 1000)
   return {
-    x,
-    y: between(index, 'y', state),
+    x: f.x,
+    y: f.y,
     vx: f.vx,
-    vy: between(index, 'vy', state),
+    vy: f.vy,
     move: f.move,
-    gap: Math.abs(between(index === 0 ? 1 : 0, 'x', state) - x),
+    gap: Math.abs(state.fighters[index === 0 ? 1 : 0].x - f.x),
     facing: f.facing,
     action: f.action,
     actionTime: f.actionTick * TICK_SECONDS + sinceTick,

@@ -155,3 +155,15 @@ function drawScreen(ctx: CanvasRenderingContext2D, w: number, h: number) {
     ctx.fillRect(0, y, w, 1)
   }
 }
+
+/** Vertical gradient for light shafts: bright at the top, fading to nothing. */
+export function createBeamTexture() {
+  const { c, ctx } = makeCanvas(4, 256)
+  const g = ctx.createLinearGradient(0, 0, 0, 256)
+  g.addColorStop(0, 'rgba(255,255,255,1)')
+  g.addColorStop(0.6, 'rgba(255,255,255,0.25)')
+  g.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 4, 256)
+  return finish(c)
+}

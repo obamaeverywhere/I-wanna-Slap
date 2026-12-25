@@ -31,8 +31,6 @@ The server runs TypeScript directly with `tsx`, so there is no build step.
    - When the tick produced sim events, both players also receive `match:events` `{tick, events}`.
 5. **`matchOver`**: when the sim reaches it, the status becomes `finished`, `room:state` is broadcast and ticking stops. The final snapshot already holds the winner.
 6. **`room:rematch`**: each vote sets `wantsRematch` and is broadcast. When both players have voted, a new match starts with a new seed and the status returns to `playing`.
-
-   **`room:arena`** (creator only, never during a match): sets the arena both players see. Only known ids or `random` are accepted, changes are rate limited, and `random` is rolled by the server at the start of each match. Scenery only.
 7. **`room:leave`**: the room is removed and the opponent receives `room:closed('OPPONENT_LEFT')`. This applies in every status, including the lobby.
 8. **`net:ping`**: the server acks immediately.
 

@@ -18,7 +18,7 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ not started
   - Every menu and HUD button clicked (Enter the Arena, Graphics, ← Menu, Wide/Max/Patty), plus the Enter, Esc, 1, 2 and 3 keys.
   - Idle motion confirmed by pixel-diffing two frames 0.4 s apart: the fighter regions change; a static stage-floor control region doesn't.
   - No page errors. One harmless library warning (see below).
-- 🟡 The touch-only hiding of key hints hasn't been tested on a real touch device
+- 🟡 Implemented but not observed: adaptive pixel ratio (`PerformanceMonitor`) never triggered in testing; the touch-only hiding of key hints hasn't been tested on a real touch device
 
 > These M1 items were later superseded by the full-game build: the arena HUD and camera-shot buttons, and keys 1/2/3. The full-game section below has the details.
 
@@ -146,42 +146,7 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ⬜ **Not tested with a real controller.** Unusual pads that report a non-standard layout may have mixed-up buttons; the Controls panel says so when that happens.
 - ⬜ In the character editor B does nothing (its only "back" is Cancel, which throws edits away); use Save & back or Cancel. Text fields (names) can't be typed with a controller. The slap-reach arc is only drawn for player 1 in 2-player mode. Browsers may need one click or tap before playing sound; a notice says so.
 
-## Arenas 2026-12-25
-- ✅ Three new arenas built in code (no downloaded models or images): Rooftop at dusk (pati mat, water tank, washing line, kites, city skyline), Tea Stall at night (chalk ring, tea stall with steaming kettle, rickshaw, sodium lamp, shops with Bangla signboards, tangled wires) and Wedding Hall (striped tent, fairy-light curtains, marigold garlands, couple's stage with "শুভ বিবাহ", guest tables). Each has its own lights, sky, fog and crowd layout.
-- ✅ Same fighting floor size in every arena, so the choice never changes the fight.
-- ✅ Menu: **Arena** button (beside Graphics, so the menu doesn't grow) cycles the four arenas and Random; the scene behind the menu changes straight away. Saved on the device. Random picks a different arena each match. Works with a controller.
-- ✅ Tested in a test browser: cycling, the scene changing, saving across reloads, Random across matches, Low graphics in every arena, menu fit at 3 screen sizes, fights in each arena; no errors.
-- ✅ Online, both players see the room creator's arena. The creator can change it in the room between matches; the server checks who asks, accepts only known arenas, limits how fast it changes, and rolls Random once per match for both. Tested with two browsers: join, change, Random, match, reconnect, leave; and the new client against the previous server.
-- ⬜ Frame rate in the new arenas is untested on real phones (Low graphics uses fewer buildings, kites, lights and spectators).
-
-## Graphics upgrade 2026-12-25
-- ✅ Everyone: soft shadows under fighters and spectators, spectators with legs, lungis/skirts and patterned clothes plus the fighters' cartoon shading, soft-edged light beams, lamps that glow while pale floors no longer do, painted shop interiors, detailed road, colour and light rebalanced per arena.
-- ✅ Computers that keep up ("extras", `effects/richFx.ts`): ambient shading (`AmbientShading.tsx`, its own download) and reflective floors in the stadium, tea stall and wedding hall. Off on touch devices; switched off for the visit when the frame rate drops below about 50, before resolution is lowered.
-- ✅ Fixed a graphics-memory leak when switching arenas (reflection buffers and environment maps were never freed): steady over 6 full cycles, was +9 textures per cycle.
-- ✅ Speed on this computer's Intel graphics at 1080p, old and new builds alternated: High without extras is unchanged; extras add about 20 ms a frame, and were seen switching themselves off.
-- ✅ Checked: all arenas, hit and K.O. effects, character editor, Low, phone-size screens, lost 3D context still rebuilds on Low.
-- ⬜ Not tested on a real phone or a computer with a dedicated graphics card.
-
-## Smooth gameplay 2026-12-25
-Cause: this laptop reaches its long-term power limit after about 7 seconds of play and its graphics chip drops from 1400 to about 450 MHz, so a fight that started at 60 fps fell to 18-38. Processor and graphics share that limit, so both had to do less.
-- ✅ The menu is really hidden during fights (it was transparent, but its logo animation and blurred buttons were still drawn), and nothing in the fight HUD blurs the 3D picture any more.
-- ✅ Scenery that never moves is merged (`scene/perf/batch.ts`): draw calls 178 -> 95 (rooftop), 156 -> 81 (tea stall), 121 -> 62 (wedding), 83 -> 67 (stadium). Put `userData={{ moves: true }}` on animated groups inside `<StaticScenery>`.
-- ✅ Coarser far crowd in the stadium, no visible difference. Coarser fighters and half-rate shadows were tried and dropped: not needed for 60.
-- ✅ Sharpness follows the frame rate, aiming for 60 (`scene/perf/governor.ts`): steps down within a second or two, never up during a fight, remembered per device (`koshay.sharpness`). On a browser capped at 30 fps it goes back to full sharpness, because lowering it can't help there.
-- ✅ Extras (reflections, ambient shading) only on separate graphics cards and Apple M chips (`richFx.ts`); they are not switched off mid-fight, because that rebuilds the effects. Tested here by forcing them on (`?rich`, DEV).
-- ✅ Movement is drawn between the 30 match ticks per second (`matchView.setMotion`) and follows the match exactly (`perf/follow.ts`); the match steps right before drawing (`game/matchClock.ts`). Rules and timing of the fight are unchanged.
-- ✅ Freezes removed: the blurred glow on the start banner (0.45-0.84 s), and hit effects are prepared at load instead of at the first slap.
-- ✅ Measured here (Intel graphics, power-saver profile, 1080p, Firefox on a hidden screen, a fight on a hot laptop): was 18-42 fps in the tea stall; now 55-62 most of the time in every arena, at 56-100% sharpness, dipping to about 45 for a few seconds while it adjusts. With other heavy programs running it can still drop to the 30s. Key press to movement 164 -> about 28 ms; walking speed unevenness 17% -> 0%.
-- ⬜ While the laptop first slows down there are a few seconds of adjusting, with short stutters (up to about 0.15 s) at each step. The device then starts from the remembered level.
-- ⬜ Not tested on a real phone, a dedicated graphics card or a high-refresh screen. Online, your own moves still wait for the server (network delay plus about 83 ms).
-
-## Phone picture 2026-12-25
-- ✅ Removed the black outline around fighters: it looked uneven and broken, worst on phones (user feedback). Rim lights separate them from the background.
-- ✅ Phones keep 4x edge smoothing at every sharpness level, and the picture never goes below 1.25 pixels per CSS pixel on fine screens (Low could reach 518x252).
-- ✅ Sideways phones: smaller clock, pause beside the sound button, fighters framed lower, so the HUD no longer covers heads and pop-ups.
-- ✅ On screens under 385px tall, pause sits left of DODGE instead of overlapping it.
-- ⬜ Checked only with phone-size screens in a desktop browser, not on a real phone.
-- ✅ Removed real-time cast shadows in every arena (long dark shapes on the floor, patches on the fighters; user feedback). Only soft contact spots under the feet remain (`GroundShadows.tsx`).
-- ✅ Phones on High keep their pixels: the sharpness steps are 2, 2, 1.85, 1.7, 1.6 (was down to 1.25, a visibly stretched picture). The first step down switches the bloom off instead; phones never run the chromatic-aberration pass.
-- ⬜ Phone speed with the sharper floor is unmeasured (no real phone). Low is unchanged at 1.25: it is the speed setting.
-- ✅ Fighters and crowd: soft wrapped lighting instead of the two-tone ramp, and only a slight tint in folds. The hard dark side and brown creases read as dirty shadows on phones (user feedback).
+## Rolled back 2026-12-25
+- ✅ Restored every file to `23e8dea` (the version just before the arenas) at the user's request: the graphics of that version looked right on their phone, and the later fixes were guesses made without a real phone.
+- Removed by this: the three extra arenas and arena picker, synced arenas online, the graphics upgrade, the smoothness work (static batching, sharpness governor, exact following), and the 25 Dec phone fixes. All of it is still in git history (`ee74760`..`62512ce`).
+- ⬜ If features come back, bring them one at a time and have the user check each on their phone.

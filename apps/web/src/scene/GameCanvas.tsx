@@ -1,18 +1,13 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas } from '@react-three/fiber'
+import { PerformanceMonitor } from '@react-three/drei'
+import { PCFShadowMap } from 'three'
 import { useGameStore } from '../state/gameStore'
-import { ArenaScene } from './arena/ArenaScene'
-import { ARENA_LOOKS } from './arena/looks'
-import { useShownArena } from '../game/arenas'
+import { Arena } from './arena/Arena'
 import { Lighting } from './arena/Lighting'
 import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
 import { PostFX } from './effects/PostFX'
-import { dropRichFx, isPhoneScreen, useRichFx } from './effects/richFx'
-import { LEVELS } from './perf/governor'
-import { feedFrame, restartGovernor, useSharpness } from './perf/resolution'
-import { stepMatchClock } from '../game/matchClock'
-import { useMatchView } from '../game/matchView'
 import { MatchEffects } from './effects/MatchEffects'
 import { ReachMarker } from './effects/ReachMarker'
 import { CreatorPreview } from '../creator/CreatorPreview'
@@ -54,97 +49,40 @@ export default function GameCanvas() {
   return <Scene key={generation} onCanvas={watch} />
 }
 
-/** Picture scale per sharpness level on phones (High). The first step down only switches the glow off. */
-const PHONE_DPR = [2, 2, 1.85, 1.7, 1.6] as const
-
-/** DEV only, for speed tests: `?pin` keeps the resolution fixed. */
-const PIN_RESOLUTION = import.meta.env.DEV && new URLSearchParams(window.location.search).has('pin')
-
 function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
   const quality = useGameStore((s) => s.quality)
   const phase = useGameStore((s) => s.phase)
   const maxDpr = quality === 'high' ? 2 : 1.25
-  // Sharpness follows the frame rate (perf/governor.ts).
-  const level = useSharpness((s) => s.level)
-  // Phone screens are so fine that anything below 1.25 looks smeared, and it is already cheap to draw there.
-  let dpr = Math.max(window.devicePixelRatio >= 2 ? 1.25 : 0.6, Math.min(window.devicePixelRatio, maxDpr) * (PIN_RESOLUTION ? 1 : LEVELS[level]!))
-  // Phones on High keep their pixels: a stretched picture is what looks wrong there. They give up the glow
-  // first (PostFX) and never go below 1.6.
-  if (quality === 'high' && isPhoneScreen()) dpr = Math.min(window.devicePixelRatio, PIN_RESOLUTION ? 2 : PHONE_DPR[level]!)
+  // Adaptive resolution: PerformanceMonitor lowers the pixel ratio when FPS drops and restores it on recovery.
+  const [dprScale, setDprScale] = useState(1)
+  const dpr = Math.max(0.75, Math.min(window.devicePixelRatio, maxDpr) * dprScale)
 
   return (
     <Canvas
       className="game-canvas"
       flat
       dpr={dpr}
+      shadows={{ type: PCFShadowMap }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 34, near: 0.1, far: 120, position: [0, 2, 8] }}
-      onCreated={(state) => {
-        onCanvas(state.gl.domElement)
-        // Checking makes the browser wait for each shader, which would freeze the picture mid-fight.
-        state.gl.debug.checkShaderErrors = import.meta.env.DEV
-        if (import.meta.env.DEV) (window as unknown as { __slapGfx?: unknown }).__slapGfx = state
-      }}
+      onCreated={({ gl }) => onCanvas(gl.domElement)}
     >
-      <ArenaAtmosphere />
-      <FrameStart />
-      <FramePace />
+      <color attach="background" args={['#0d0718']} />
+      <fog attach="fog" args={['#0d0718', 14, 34]} />
+      <PerformanceMonitor
+        onDecline={() => setDprScale((s) => Math.max(0.6, s - 0.15))}
+        onIncline={() => setDprScale((s) => Math.min(1, s + 0.1))}
+      />
       <Suspense fallback={null}>
         <Lighting />
-        <ArenaScene />
+        <Arena />
         <Fighters />
         {phase === 'creator' && <CreatorPreview />}
-        <ReachMarker />
+        {phase === 'match' && <ReachMarker />}
         <MatchEffects />
         <PostFX />
       </Suspense>
       <CameraRig />
     </Canvas>
-  )
-}
-
-/** Advances the match before anything reads it this frame (negative priority runs first). */
-function FrameStart() {
-  useFrame(stepMatchClock, -100)
-  return null
-}
-
-/** Watches the frame rate and lowers the extras first, then the sharpness. */
-function FramePace() {
-  const rich = useRichFx()
-  const quality = useGameStore((s) => s.quality)
-  const first = useRef(true)
-  useEffect(() => {
-    if (!first.current) restartGovernor()
-    first.current = false
-  }, [quality])
-  const slow = useRef({ frames: 0, ms: 0 })
-  useFrame((_, dt) => {
-    if (PIN_RESOLUTION || document.hidden) return
-    const fighting = useMatchView.getState().state?.phase === 'fighting'
-    // Switching the extras off rebuilds the effects, so that waits for a break in the fight.
-    if (rich && !fighting && dt < 0.25) {
-      const s = slow.current
-      s.frames++
-      s.ms += dt * 1000
-      if (s.ms > 1500) {
-        const fps = (s.frames * 1000) / s.ms
-        s.frames = s.ms = 0
-        if (fps < 50 && dropRichFx()) return
-      }
-    }
-    feedFrame(dt * 1000, !fighting)
-  })
-  return null
-}
-
-/** Background colour and fog of the current arena. */
-function ArenaAtmosphere() {
-  const look = ARENA_LOOKS[useShownArena()]
-  return (
-    <>
-      <color attach="background" args={[look.background]} />
-      <fog attach="fog" args={[look.fog.color, look.fog.near, look.fog.far]} />
-    </>
   )
 }

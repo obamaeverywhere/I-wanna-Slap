@@ -8,7 +8,6 @@ import { startPlayerCount, usePlayerCount } from "../net/playerCount";
 import { usePad } from "../game/input/GamepadInput";
 import { PAD_LABELS } from "../game/input/padMap";
 import { setVersus } from "../game/practice/versus";
-import { ARENA_INFO, arenaLabel, cycleArena, useArena } from "../game/arenas";
 
 /** Keeps its line free while the number loads, so the buttons never jump under a finger. */
 function PlayerCount() {
@@ -24,26 +23,6 @@ function PlayerCount() {
         </>
       )}
     </p>
-  );
-}
-
-/** Cycles through the arenas (and Random). The arena behind the menu changes straight away. */
-function ArenaButton() {
-  const choice = useArena((s) => s.choice);
-  const current = useArena((s) => s.current);
-  const { name: label, bangla } = arenaLabel(choice);
-  return (
-    <button
-      className="btn btn--ghost menu__arena menu__pair-btn"
-      onClick={cycleArena}
-      aria-label={`Arena: ${label}${choice === "random" ? `, now ${ARENA_INFO[current].name}` : ""}. Press to change.`}
-    >
-      <span className="menu__pair-label">
-        Arena ·{" "}
-        <span lang="bn">{bangla}</span>
-      </span>
-      <strong>{label}</strong>
-    </button>
   );
 }
 
@@ -146,18 +125,13 @@ export function MainMenu() {
             Character: <strong>{player.displayName}</strong>
             <span className="btn__hint">Edit</span>
           </button>
-          <div className="menu__pair">
-            <ArenaButton />
-            <button
-              className="btn btn--ghost menu__pair-btn"
-              onClick={toggleQuality}
-              aria-pressed={quality === "high"}
-              aria-label={`Graphics: ${quality === "high" ? "High" : "Low"}`}
-            >
-              <span className="menu__pair-label">Graphics</span>
-              <strong>{quality === "high" ? "High" : "Low"}</strong>
-            </button>
-          </div>
+          <button
+            className="btn btn--ghost"
+            onClick={toggleQuality}
+            aria-pressed={quality === "high"}
+          >
+            Graphics: <strong>{quality === "high" ? "High" : "Low"}</strong>
+          </button>
         </nav>
         {padKind && (
           <p className="menu__pad">

@@ -11,8 +11,7 @@
 import { useEffect, useState } from 'react'
 import { RECONNECT_GRACE_SECONDS, type CharacterAppearance } from '@slap/shared'
 import { useGameStore } from '../state/gameStore'
-import { emitMatchEvents, onMatchEvent, publishMatchState, resetMatchView, setExactPublishing, setIntentSink, setLocalIndex, useMatchView } from '../game/matchView'
-import { runMatchClock } from '../game/matchClock'
+import { emitMatchEvents, onMatchEvent, publishMatchState, resetMatchView, setIntentSink, setLocalIndex, useMatchView } from '../game/matchView'
 import { registerMatchActions } from '../ui/match/matchActions'
 import {
   cancelPending,
@@ -96,15 +95,17 @@ function OnlineMatchDriver() {
     const idx = useNet.getState().myIndex ?? 0
     setLocalIndex(idx)
     setIntentSink(sendMatchIntent)
-    setExactPublishing()
-    const stopClock = runMatchClock((now) => {
+    let raf = 0
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame)
       const f = playback.frame(now)
       if (!f) return
       publishMatchState(f.state)
       if (f.events.length) emitMatchEvents(f.events)
-    })
+    }
+    raf = requestAnimationFrame(frame)
     return () => {
-      stopClock()
+      cancelAnimationFrame(raf)
       setIntentSink(null)
       resetMatchView()
     }
