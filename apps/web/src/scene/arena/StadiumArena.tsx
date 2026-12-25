@@ -17,7 +17,8 @@ const FLOOR_Y = -0.6
  */
 const MIRROR_FLOOR = window.matchMedia?.('(pointer: coarse)').matches === true || isStrongGpu(gpuName())
 
-export function Arena() {
+/** The original neon slap stadium: raised stage, tiered stands, big screen, light truss. */
+export function StadiumArena() {
   const quality = useGameStore((s) => s.quality)
   return (
     <group>

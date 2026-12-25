@@ -157,3 +157,9 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ Computers use the sharpness governor; the mirror floor only on separate graphics cards and Apple M chips.
 - Measured on this laptop (Firefox, 27 s fight): before 53–62 fps with regular 33 ms frames; after a steady 62 for most windows at lowered sharpness.
 - ⬜ Not measured on a real phone.
+
+## Arenas brought back 2026-12-25
+- ✅ Re-applied `ee74760` (Rooftop, Tea Stall, Wedding Hall, arena picker) and `d27bde6` (room creator's arena shown to both online players) as they first shipped, without the later graphics upgrade: fighters, crowd and stadium keep the look the user approved on their phone.
+- ✅ The three new arenas merge their static scenery (StaticScenery), and one Environment is kept for the whole visit (no leak on arena switches).
+- ✅ Checked: four arenas on an emulated phone, online arena sync (14 checks), controllers, full match and rematch.
+- ⬜ Not checked on a real phone. Still not brought back: the sideways-phone HUD fix and the graphics upgrade.

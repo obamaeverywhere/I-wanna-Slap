@@ -3,7 +3,9 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
 import { PCFShadowMap } from 'three'
 import { useGameStore } from '../state/gameStore'
-import { Arena } from './arena/Arena'
+import { ArenaScene } from './arena/ArenaScene'
+import { ARENA_LOOKS } from './arena/looks'
+import { useShownArena } from '../game/arenas'
 import { Lighting } from './arena/Lighting'
 import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
@@ -85,8 +87,7 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
         if (import.meta.env.DEV) (window as unknown as { __slapGfx?: unknown }).__slapGfx = state
       }}
     >
-      <color attach="background" args={['#0d0718']} />
-      <fog attach="fog" args={['#0d0718', 14, 34]} />
+      <ArenaAtmosphere />
       <FrameStart />
       {TOUCH ? (
         <PerformanceMonitor
@@ -98,7 +99,7 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
       )}
       <Suspense fallback={null}>
         <Lighting />
-        <Arena />
+        <ArenaScene />
         <Fighters />
         {phase === 'creator' && <CreatorPreview />}
         <ReachMarker />
@@ -129,4 +130,15 @@ function FramePace() {
     feedFrame(dt * 1000, useMatchView.getState().state?.phase !== 'fighting')
   })
   return null
+}
+
+/** Background colour and fog of the current arena. */
+function ArenaAtmosphere() {
+  const look = ARENA_LOOKS[useShownArena()]
+  return (
+    <>
+      <color attach="background" args={[look.background]} />
+      <fog attach="fog" args={[look.fog.color, look.fog.near, look.fog.far]} />
+    </>
+  )
 }

@@ -25,6 +25,24 @@ export const STANDS = {
   tiers: [0, 1, 2, 3].map((k) => ({ r: 8 + k * 1.4, y: -0.1 + k * 0.6 })),
 } as const
 
+/**
+ * Where spectators go: arcs around the stage or straight rows. Everyone faces the stage centre.
+ * `props` allows signs and flags in that row (keep them out of rows right behind the fighters).
+ */
+export type SeatRow =
+  | { kind: 'arc'; r: number; y: number; start: number; length: number; props?: boolean }
+  | { kind: 'line'; from: [number, number]; to: [number, number]; y: number; props?: boolean }
+
+/** The stadium's tiers as seat rows. */
+export const STADIUM_ROWS: SeatRow[] = STANDS.tiers.map((t, i) => ({
+  kind: 'arc',
+  r: t.r + STANDS.depth * 0.55,
+  y: t.y,
+  start: STANDS.arcStart,
+  length: STANDS.arcLength,
+  props: i > 0,
+}))
+
 interface Fan {
   x: number
   y: number
@@ -51,37 +69,45 @@ function pickLook(): number {
   return LOOK.short
 }
 
-function seatFans(density: number): Fan[] {
+function seatFans(rows: readonly SeatRow[], density: number, spacingScale: number, size: number): Fan[] {
   const list: Fan[] = []
-  const spacing = 0.62 / Math.sqrt(density)
-  STANDS.tiers.forEach((tier, row) => {
-    const r = tier.r + STANDS.depth * 0.55
-    const count = Math.floor((STANDS.arcLength * r) / spacing)
+  const spacing = (0.62 * spacingScale * size) / Math.sqrt(density)
+  for (const row of rows) {
+    const length = row.kind === 'arc' ? row.length * row.r : Math.hypot(row.to[0] - row.from[0], row.to[1] - row.from[1])
+    const count = Math.max(1, Math.floor(length / spacing))
     let sinceProp = 3
     for (let i = 0; i < count; i++) {
       if (Math.random() < 0.06) continue // a few empty seats look more natural
-      const a = STANDS.arcStart + ((i + 0.5 + (Math.random() - 0.5) * 0.35) / count) * STANDS.arcLength
-      const x = Math.cos(a) * r
-      const z = -Math.sin(a) * r
-      // Props are spaced out and never in the front row, where they would sit right behind the fighters.
+      const t = (i + 0.5 + (Math.random() - 0.5) * 0.35) / count
+      let x: number
+      let z: number
+      if (row.kind === 'arc') {
+        const a = row.start + t * row.length
+        x = Math.cos(a) * row.r
+        z = -Math.sin(a) * row.r
+      } else {
+        x = row.from[0] + (row.to[0] - row.from[0]) * t
+        z = row.from[1] + (row.to[1] - row.from[1]) * t
+      }
+      // Props are spaced out and only in rows that allow them.
       let pose: number = Math.random() < 0.45 ? POSE.clap : Math.random() < 0.2 ? POSE.cheer : POSE.calm
       sinceProp++
-      if (row > 0 && sinceProp > 3 && Math.random() < 0.3) {
+      if (row.props && sinceProp > 3 && Math.random() < 0.3) {
         pose = Math.random() < 0.5 ? POSE.sign : POSE.flag
         sinceProp = 0
       }
       list.push({
         x,
-        y: tier.y,
+        y: row.y,
         z,
         yaw: Math.atan2(-x, -z), // face the stage centre
-        scale: 0.88 + Math.random() * 0.24,
+        scale: (0.88 + Math.random() * 0.24) * size,
         anim: [Math.random() * Math.PI * 2, 5 + Math.random() * 4, pose === POSE.cheer ? 0.1 + Math.random() * 0.08 : 0.015, 0.12 + Math.random() * 0.6],
         look: pickLook(),
         pose,
       })
     }
-  })
+  }
   return list
 }
 
@@ -104,12 +130,12 @@ function instanced(geometry: BufferGeometry, material: Material, fans: Fan[]): I
   return mesh
 }
 
-function buildFans(fans: Fan[], u: CrowdUniforms, detail: number): InstancedMesh {
+function buildFans(fans: Fan[], u: CrowdUniforms, detail: number, brightness: number): InstancedMesh {
   const g = createFanGeometry(detail)
   const c = new Color()
   const colours = (choose: (f: Fan) => string, dim: number) => {
     const data = new Float32Array(fans.length * 3)
-    fans.forEach((f, i) => c.set(choose(f)).multiplyScalar(dim * (0.85 + Math.random() * 0.3)).toArray(data, i * 3))
+    fans.forEach((f, i) => c.set(choose(f)).multiplyScalar(Math.min(1, dim * brightness) * (0.85 + Math.random() * 0.3)).toArray(data, i * 3))
     return new InstancedBufferAttribute(data, 3)
   }
   g.setAttribute('iSkin', colours(() => pick(SKIN), DIM.skin))
@@ -186,18 +212,29 @@ void main() {
   return points
 }
 
-export function Crowd({ density = 1 }: { density?: number }) {
+export interface CrowdProps {
+  density?: number
+  rows?: readonly SeatRow[]
+  /** Brightness of the spectators (1 = the stadium's dimmed look). */
+  brightness?: number
+  /** Gaps between spectators (1 = shoulder to shoulder as in the stadium). */
+  spacing?: number
+  /** Spectator size: about 1.1 units tall at 1; ground-level crowds near the camera need more. */
+  size?: number
+}
+
+export function Crowd({ density = 1, rows = STADIUM_ROWS, brightness = 1, spacing = 1, size = 1 }: CrowdProps) {
   const uniforms = useMemo(createCrowdUniforms, [])
   const excitement = useRef(0)
 
   const crowd = useMemo(() => {
-    const fans = seatFans(density)
+    const fans = seatFans(rows, density, spacing, size)
     const signs = buildSigns(fans.filter((f) => f.pose === POSE.sign), uniforms)
     const flags = buildFlags(fans.filter((f) => f.pose === POSE.flag), uniforms)
     // Flashing lights are left out for people who asked their device for less motion.
     const flashes = prefersReducedMotion() ? [] : [buildFlashes(fans, uniforms)]
-    return { objects: [buildFans(fans, uniforms, density < 1 ? 0.65 : 1), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
-  }, [density, uniforms])
+    return { objects: [buildFans(fans, uniforms, density < 1 ? 0.65 : 1, brightness), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
+  }, [density, rows, brightness, spacing, size, uniforms])
 
   useEffect(
     () => () => {
