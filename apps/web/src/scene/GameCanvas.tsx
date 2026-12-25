@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
 import { PCFShadowMap } from 'three'
 import { useGameStore } from '../state/gameStore'
@@ -8,6 +8,10 @@ import { Lighting } from './arena/Lighting'
 import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
 import { PostFX } from './effects/PostFX'
+import { LEVELS } from './perf/governor'
+import { feedFrame, restartGovernor, useSharpness } from './perf/resolution'
+import { stepMatchClock } from '../game/matchClock'
+import { useMatchView } from '../game/matchView'
 import { MatchEffects } from './effects/MatchEffects'
 import { ReachMarker } from './effects/ReachMarker'
 import { CreatorPreview } from '../creator/CreatorPreview'
@@ -49,13 +53,22 @@ export default function GameCanvas() {
   return <Scene key={generation} onCanvas={watch} />
 }
 
+/** DEV only, for speed tests: `?pin` keeps the resolution fixed. */
+const PIN_RESOLUTION = import.meta.env.DEV && new URLSearchParams(window.location.search).has('pin')
+/**
+ * Phones and tablets keep the sharpness handling they have always had (PerformanceMonitor): their picture is
+ * known to look right. Computers use the governor (perf/governor.ts), which reacts to laptops slowing down.
+ */
+const TOUCH = window.matchMedia?.('(pointer: coarse)').matches === true
+
 function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
   const quality = useGameStore((s) => s.quality)
   const phase = useGameStore((s) => s.phase)
   const maxDpr = quality === 'high' ? 2 : 1.25
-  // Adaptive resolution: PerformanceMonitor lowers the pixel ratio when FPS drops and restores it on recovery.
+  const level = useSharpness((s) => s.level)
   const [dprScale, setDprScale] = useState(1)
-  const dpr = Math.max(0.75, Math.min(window.devicePixelRatio, maxDpr) * dprScale)
+  const base = Math.min(window.devicePixelRatio, maxDpr)
+  const dpr = TOUCH ? Math.max(0.75, base * dprScale) : Math.max(0.6, base * (PIN_RESOLUTION ? 1 : LEVELS[level]!))
 
   return (
     <Canvas
@@ -65,24 +78,55 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
       shadows={{ type: PCFShadowMap }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 34, near: 0.1, far: 120, position: [0, 2, 8] }}
-      onCreated={({ gl }) => onCanvas(gl.domElement)}
+      onCreated={(state) => {
+        onCanvas(state.gl.domElement)
+        // Checking makes the browser wait for each shader, which would freeze the picture mid-fight.
+        state.gl.debug.checkShaderErrors = import.meta.env.DEV
+        if (import.meta.env.DEV) (window as unknown as { __slapGfx?: unknown }).__slapGfx = state
+      }}
     >
       <color attach="background" args={['#0d0718']} />
       <fog attach="fog" args={['#0d0718', 14, 34]} />
-      <PerformanceMonitor
-        onDecline={() => setDprScale((s) => Math.max(0.6, s - 0.15))}
-        onIncline={() => setDprScale((s) => Math.min(1, s + 0.1))}
-      />
+      <FrameStart />
+      {TOUCH ? (
+        <PerformanceMonitor
+          onDecline={() => setDprScale((s) => Math.max(0.6, s - 0.15))}
+          onIncline={() => setDprScale((s) => Math.min(1, s + 0.1))}
+        />
+      ) : (
+        <FramePace />
+      )}
       <Suspense fallback={null}>
         <Lighting />
         <Arena />
         <Fighters />
         {phase === 'creator' && <CreatorPreview />}
-        {phase === 'match' && <ReachMarker />}
+        <ReachMarker />
         <MatchEffects />
         <PostFX />
       </Suspense>
       <CameraRig />
     </Canvas>
   )
+}
+
+/** Advances the match before anything reads it this frame (negative priority runs first). */
+function FrameStart() {
+  useFrame(stepMatchClock, -100)
+  return null
+}
+
+/** Watches the frame rate and lowers the sharpness when the computer can't keep up. */
+function FramePace() {
+  const quality = useGameStore((s) => s.quality)
+  const first = useRef(true)
+  useEffect(() => {
+    if (!first.current) restartGovernor()
+    first.current = false
+  }, [quality])
+  useFrame((_, dt) => {
+    if (PIN_RESOLUTION || document.hidden) return
+    feedFrame(dt * 1000, useMatchView.getState().state?.phase !== 'fighting')
+  })
+  return null
 }

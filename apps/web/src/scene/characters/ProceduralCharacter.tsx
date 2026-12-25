@@ -5,6 +5,7 @@ import type { CharacterProps } from './types'
 import { createRigRefs, resolveBones, RIG, type RigRefs } from './rig'
 import { createAnimator } from './animation'
 import { getFighterView } from '../../game/matchView'
+import { Follow } from '../perf/follow'
 import { getTimeScale } from '../camera/cameraFx'
 import { useCharacterMaterials } from './parts/materials'
 import { jerseyNumberFor } from './parts/textures'
@@ -35,6 +36,7 @@ export function ProceduralCharacter({
   const animator = useMemo(createAnimator, [])
   const visualTime = useRef(0)
   const root = useRef<Group>(null)
+  const follow = useMemo(() => new Follow(), [])
   const p = appearance.proportions
   const bw = p.bodyWidth
   const arm = p.armLength
@@ -69,10 +71,9 @@ export function ProceduralCharacter({
     // In a match, fighters are "cheated" a little toward the camera (+Z), as 2.5D fighting
     // games do, so faces read from the side-on match camera. Purely visual.
     const targetYaw = view ? view.facing * (Math.PI / 2 - MATCH_CHEAT_YAW) : facing
-    // Sim positions arrive at the tick rate; damp to hide the steps.
     const step = Math.min(rawDt, 0.1)
-    r.position.x = MathUtils.damp(r.position.x, targetX, 18, step)
-    r.position.y = MathUtils.damp(r.position.y, position[1] + (view ? view.y : 0), 28, step)
+    r.position.x = follow.to(targetX, step)
+    r.position.y = position[1] + (view ? view.y : 0)
     // Turning around after a jump-over passes through "facing the camera", never the back.
     r.rotation.y = view ? MathUtils.damp(r.rotation.y, targetYaw, 16, step) : targetYaw
     animator.update(bones, {

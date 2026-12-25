@@ -2,6 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { MeshReflectorMaterial, Sparkles } from '@react-three/drei'
 import { AdditiveBlending, DoubleSide, Quaternion, Vector3 } from 'three'
 import { useGameStore } from '../../state/gameStore'
+import { StaticScenery } from '../perf/StaticScenery'
+import { isStrongGpu, gpuName } from '../effects/gpu'
 import { createBeamTexture, createScreenTexture, createStageTexture } from './textures'
 import { Crowd, STANDS } from './Crowd'
 
@@ -9,16 +11,25 @@ import { Crowd, STANDS } from './Crowd'
 export const STAGE_RADIUS = 4.2
 const FLOOR_Y = -0.6
 
+/**
+ * The mirror floor draws the whole scene a second time. Phones keep it (their picture is known to look right
+ * and run well with it); a computer needs a separate graphics card, or fights turn choppy.
+ */
+const MIRROR_FLOOR = window.matchMedia?.('(pointer: coarse)').matches === true || isStrongGpu(gpuName())
+
 export function Arena() {
   const quality = useGameStore((s) => s.quality)
   return (
     <group>
-      <Stage />
-      <Floor high={quality === 'high'} />
-      <Stands />
+      {/* Things that never move are merged into a few draws. */}
+      <StaticScenery>
+        <Stage />
+        <Stands />
+        <BigScreen />
+        <LightingRig />
+      </StaticScenery>
+      <Floor high={quality === 'high' && MIRROR_FLOOR} />
       <Crowd density={quality === 'high' ? 1 : 0.5} />
-      <BigScreen />
-      <LightingRig />
       <Sparkles count={quality === 'high' ? 70 : 30} scale={[9, 5, 7]} position={[0, 3, 0]} size={3} speed={0.25} opacity={0.55} color="#ffe2b8" />
     </group>
   )

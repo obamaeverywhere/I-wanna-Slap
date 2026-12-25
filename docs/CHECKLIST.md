@@ -150,3 +150,10 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ Restored every file to `23e8dea` (the version just before the arenas) at the user's request: the graphics of that version looked right on their phone, and the later fixes were guesses made without a real phone.
 - Removed by this: the three extra arenas and arena picker, synced arenas online, the graphics upgrade, the smoothness work (static batching, sharpness governor, exact following), and the 25 Dec phone fixes. All of it is still in git history (`ee74760`..`62512ce`).
 - ⬜ If features come back, bring them one at a time and have the user check each on their phone.
+
+## Smoothness brought back 2026-12-25
+- ✅ Re-applied the smoothness work from `ff0471e`/`cad1e14` on the rolled-back version: match clock and exact position following (input to movement in about a frame), static scenery merged into a few draws, shaders no longer checked mid-fight, cheaper HUD shadows.
+- ✅ Phones and tablets keep the old sharpness handling (PerformanceMonitor) and the mirror floor, so their picture is unchanged (same canvas size and look in an emulated phone, old vs new).
+- ✅ Computers use the sharpness governor; the mirror floor only on separate graphics cards and Apple M chips.
+- Measured on this laptop (Firefox, 27 s fight): before 53–62 fps with regular 33 ms frames; after a steady 62 for most windows at lowered sharpness.
+- ⬜ Not measured on a real phone.

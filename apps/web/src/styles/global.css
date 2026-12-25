@@ -105,9 +105,12 @@ kbd {
   display: flex; flex-direction: column; justify-content: center; gap: 18px;
   background: linear-gradient(90deg, rgba(13, 7, 24, 0.92) 0%, rgba(13, 7, 24, 0.6) 70%, transparent);
   opacity: 0; transform: translateX(-40px); pointer-events: none;
-  transition: opacity 0.45s ease, transform 0.6s cubic-bezier(.2,.9,.3,1);
+  /* Really hidden once it has faded, or the browser keeps drawing it behind the fight. */
+  visibility: hidden;
+  transition: opacity 0.45s ease, transform 0.6s cubic-bezier(.2,.9,.3,1), visibility 0s 0.6s;
 }
-.menu.is-visible { opacity: 1; transform: none; pointer-events: auto; }
+.menu.is-visible { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.menu:not(.is-visible) .logo__big { animation: none; }
 
 .logo { margin: 0; line-height: 0.82; font-family: var(--display); font-weight: 900; transform: rotate(-4deg); transform-origin: left center; }
 .logo__small {
@@ -121,7 +124,7 @@ kbd {
   color: var(--sun);
   -webkit-text-stroke: 4px var(--ink);
   paint-order: stroke fill;
-  text-shadow: 0 6px 0 var(--coral), 0 12px 0 var(--ink), 0 20px 40px rgba(255, 90, 60, 0.45);
+  text-shadow: 0 6px 0 var(--coral), 0 12px 0 var(--ink);
   animation: thwack 2.8s cubic-bezier(.3,1.8,.4,1) infinite;
   transform-origin: 30% 60%;
 }

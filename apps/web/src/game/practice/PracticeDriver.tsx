@@ -20,7 +20,8 @@ import {
   type Bot,
   type MatchState,
 } from '@slap/shared'
-import { emitMatchEvents, publishMatchState, resetMatchView, setIntentSink, setIntentSinkP2, setLocalIndex } from '../matchView'
+import { emitMatchEvents, publishMatchState, resetMatchView, setMotion, setIntentSink, setIntentSinkP2, setLocalIndex } from '../matchView'
+import { runMatchClock } from '../matchClock'
 import { registerMatchActions, setPaused, useMatchUi } from '../../ui/match/matchActions'
 import { useGameStore } from '../../state/gameStore'
 import { usePracticeDifficulty } from './difficulty'
@@ -43,19 +44,19 @@ export function PracticeDriver() {
     const buffer2 = createInputBuffer()
     let seed = randomSeed()
     let state: MatchState = createMatch({ seed })
+    let prev = state
     let bot: Bot = createBot(usePracticeDifficulty.getState().difficulty, seed ^ 0x9e3779b9)
     let acc = 0
     let last: number | null = null
-    let raf = 0
 
     setLocalIndex(0)
     setIntentSink((intent) => buffer.push(intent))
     setIntentSinkP2(versus ? (intent) => buffer2.push(intent) : null)
     setPaused(false)
     publishMatchState(state)
+    setMotion(prev, 0)
 
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame)
       if (useMatchUi.getState().paused || document.hidden) {
         last = null
         return
@@ -70,15 +71,18 @@ export function PracticeDriver() {
       while (acc >= TICK_SECONDS && steps < MAX_STEPS_PER_FRAME) {
         const inputs = [buffer.take(), versus ? buffer2.take() : bot.decide(state, 1)] as const
         const result = stepMatch(state, inputs)
+        prev = state
         state = result.state
         acc -= TICK_SECONDS
         steps++
         publishMatchState(state)
+        setMotion(prev, Math.min(1, acc / TICK_SECONDS))
         if (result.events.length) emitMatchEvents(result.events)
       }
       if (steps === MAX_STEPS_PER_FRAME) acc = 0
+      setMotion(prev, acc / TICK_SECONDS)
     }
-    raf = requestAnimationFrame(frame)
+    const stopClock = runMatchClock(frame)
 
     const onVisibility = () => {
       // Hiding the tab mid-fight opens the pause menu so the player isn't slapped while away.
@@ -95,7 +99,7 @@ export function PracticeDriver() {
       canPause: true,
       rematch: () => {
         seed = randomSeed()
-        state = createMatch({ seed })
+        prev = state = createMatch({ seed })
         bot = createBot(usePracticeDifficulty.getState().difficulty, seed ^ 0x9e3779b9)
         buffer.reset()
         buffer2.reset()
@@ -103,12 +107,13 @@ export function PracticeDriver() {
         last = null
         setPaused(false)
         publishMatchState(state)
+        setMotion(prev, 0)
       },
       quit: () => useGameStore.getState().goToMenu(),
     })
 
     return () => {
-      cancelAnimationFrame(raf)
+      stopClock()
       document.removeEventListener('visibilitychange', onVisibility)
       unsubDifficulty()
       unregister()

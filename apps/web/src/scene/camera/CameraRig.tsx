@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { useGameStore } from '../../state/gameStore'
-import { useMatchView } from '../../game/matchView'
+import { fighterX, fighterY, useMatchView } from '../../game/matchView'
 import { CREATOR_SHOT, FOCUS_FRAMING, MATCH_FRAMING, MENU_ORBIT } from './shots'
 import { getCameraFocus, getCameraShake, updateCameraFx } from './cameraFx'
 
@@ -50,22 +50,23 @@ export function CameraRig() {
       if (portrait) shiftY = 0.22
       else shiftX = 0.2
     } else if (phase === 'match' && match) {
-      const [a, b] = match.fighters
+      const ax = fighterX(0) ?? 0
+      const bx = fighterX(1) ?? 0
       const focus = getCameraFocus()
       if (focus !== null) {
-        const f = match.fighters[focus]
-        tmpPos.set(f.x + f.facing * FOCUS_FRAMING.side, FOCUS_FRAMING.height, FOCUS_FRAMING.depth)
-        tmpTarget.set(f.x, FOCUS_FRAMING.targetY, 0)
+        const fx = focus === 0 ? ax : bx
+        tmpPos.set(fx + match.fighters[focus].facing * FOCUS_FRAMING.side, FOCUS_FRAMING.height, FOCUS_FRAMING.depth)
+        tmpTarget.set(fx, FOCUS_FRAMING.targetY, 0)
         fov = FOCUS_FRAMING.fov
         k = 3
       } else {
-        const mid = (a.x + b.x) / 2
-        const sep = Math.abs(b.x - a.x)
+        const mid = (ax + bx) / 2
+        const sep = Math.abs(bx - ax)
         const halfWidth = Math.tan(MathUtils.degToRad(MATCH_FRAMING.fov / 2)) * widen * aspect // per unit of distance
         const fit = (sep / 2 + MATCH_FRAMING.sideMargin) / halfWidth
         tmpPos.set(mid * 0.85, MATCH_FRAMING.height, Math.max(fit, MATCH_FRAMING.baseDistance + sep * MATCH_FRAMING.distancePerSeparation))
         // Jumps: follow part of the height and back off a little so heads stay in frame.
-        const lift = Math.max(a.y, b.y)
+        const lift = Math.max(fighterY(0), fighterY(1))
         tmpPos.y += lift * 0.25
         tmpPos.z += lift * 1.1
         k = 3.2
