@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { PerformanceMonitor } from '@react-three/drei'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PCFShadowMap } from 'three'
 import { useGameStore } from '../state/gameStore'
 import { ArenaScene } from './arena/ArenaScene'
@@ -11,6 +10,10 @@ import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
 import { PostFX } from './effects/PostFX'
 import { dropRichFx, useRichFx } from './effects/richFx'
+import { LEVELS } from './perf/governor'
+import { feedFrame, restartGovernor, useSharpness } from './perf/resolution'
+import { stepMatchClock } from '../game/matchClock'
+import { useMatchView } from '../game/matchView'
 import { MatchEffects } from './effects/MatchEffects'
 import { ReachMarker } from './effects/ReachMarker'
 import { CreatorPreview } from '../creator/CreatorPreview'
@@ -58,11 +61,10 @@ const PIN_RESOLUTION = import.meta.env.DEV && new URLSearchParams(window.locatio
 function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
   const quality = useGameStore((s) => s.quality)
   const phase = useGameStore((s) => s.phase)
-  const rich = useRichFx()
   const maxDpr = quality === 'high' ? 2 : 1.25
-  // Adaptive resolution: PerformanceMonitor lowers the pixel ratio when FPS drops and restores it on recovery.
-  const [dprScale, setDprScale] = useState(1)
-  const dpr = Math.max(0.75, Math.min(window.devicePixelRatio, maxDpr) * dprScale)
+  // Sharpness follows the frame rate (perf/governor.ts).
+  const level = useSharpness((s) => s.level)
+  const dpr = Math.max(0.6, Math.min(window.devicePixelRatio, maxDpr) * (PIN_RESOLUTION ? 1 : LEVELS[level]!))
 
   return (
     <Canvas
@@ -74,28 +76,80 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
       camera={{ fov: 34, near: 0.1, far: 120, position: [0, 2, 8] }}
       onCreated={(state) => {
         onCanvas(state.gl.domElement)
+        // Checking makes the browser wait for each shader, which would freeze the picture mid-fight.
+        state.gl.debug.checkShaderErrors = import.meta.env.DEV
         if (import.meta.env.DEV) (window as unknown as { __slapGfx?: unknown }).__slapGfx = state
       }}
     >
       <ArenaAtmosphere />
-      <PerformanceMonitor
-        // The extras must earn their place: they go below about 50 fps. Resolution only drops below 40.
-        bounds={(hz) => (hz > 100 ? [60, 100] : [rich ? Math.min(hz, 60) * 0.85 : 40, 60])}
-        onDecline={() => !PIN_RESOLUTION && !dropRichFx() && setDprScale((s) => Math.max(0.6, s - 0.15))}
-        onIncline={() => setDprScale((s) => Math.min(1, s + 0.1))}
-      />
+      <FrameStart />
+      <FramePace />
+      <ShadowPace />
       <Suspense fallback={null}>
         <Lighting />
         <ArenaScene />
         <Fighters />
         {phase === 'creator' && <CreatorPreview />}
-        {phase === 'match' && <ReachMarker />}
+        <ReachMarker />
         <MatchEffects />
         <PostFX />
       </Suspense>
       <CameraRig />
     </Canvas>
   )
+}
+
+/** Advances the match before anything reads it this frame (negative priority runs first). */
+function FrameStart() {
+  useFrame(stepMatchClock, -100)
+  return null
+}
+
+/** Watches the frame rate and lowers the extras first, then the sharpness. */
+function FramePace() {
+  const rich = useRichFx()
+  const quality = useGameStore((s) => s.quality)
+  const first = useRef(true)
+  useEffect(() => {
+    if (!first.current) restartGovernor()
+    first.current = false
+  }, [quality])
+  const slow = useRef({ frames: 0, ms: 0 })
+  useFrame((_, dt) => {
+    if (PIN_RESOLUTION || document.hidden) return
+    const fighting = useMatchView.getState().state?.phase === 'fighting'
+    // Switching the extras off rebuilds the effects, so that waits for a break in the fight.
+    if (rich && !fighting && dt < 0.25) {
+      const s = slow.current
+      s.frames++
+      s.ms += dt * 1000
+      if (s.ms > 1500) {
+        const fps = (s.frames * 1000) / s.ms
+        s.frames = s.ms = 0
+        if (fps < 50 && dropRichFx()) return
+      }
+    }
+    feedFrame(dt * 1000, !fighting)
+  })
+  return null
+}
+
+/** Below full sharpness, shadows are redrawn every second frame: nobody sees it, and it saves drawing both fighters again. */
+function ShadowPace() {
+  const gl = useThree((s) => s.gl)
+  const halve = useSharpness((s) => s.level > 0)
+  const odd = useRef(false)
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = !halve
+    return () => {
+      gl.shadowMap.autoUpdate = true
+    }
+  }, [gl, halve])
+  useFrame(() => {
+    odd.current = !odd.current
+    if (halve && odd.current) gl.shadowMap.needsUpdate = true
+  })
+  return null
 }
 
 /** Background colour and fog of the current arena. */

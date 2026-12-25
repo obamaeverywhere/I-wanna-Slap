@@ -18,7 +18,7 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ not started
   - Every menu and HUD button clicked (Enter the Arena, Graphics, ← Menu, Wide/Max/Patty), plus the Enter, Esc, 1, 2 and 3 keys.
   - Idle motion confirmed by pixel-diffing two frames 0.4 s apart: the fighter regions change; a static stage-floor control region doesn't.
   - No page errors. One harmless library warning (see below).
-- 🟡 Implemented but not observed: adaptive pixel ratio (`PerformanceMonitor`) never triggered in testing; the touch-only hiding of key hints hasn't been tested on a real touch device
+- 🟡 The touch-only hiding of key hints hasn't been tested on a real touch device
 
 > These M1 items were later superseded by the full-game build: the arena HUD and camera-shot buttons, and keys 1/2/3. The full-game section below has the details.
 
@@ -161,3 +161,16 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ Speed on this computer's Intel graphics at 1080p, old and new builds alternated: High without extras is unchanged; extras add about 20 ms a frame, and were seen switching themselves off.
 - ✅ Checked: all arenas, hit and K.O. effects, character editor, Low, phone-size screens, lost 3D context still rebuilds on Low.
 - ⬜ Not tested on a real phone or a computer with a dedicated graphics card.
+
+## Smooth gameplay 2026-12-25
+Cause: this laptop reaches its long-term power limit after about 7 seconds of play and its graphics chip drops from 1400 to about 450 MHz, so a fight that started at 60 fps fell to 18-38. Processor and graphics share that limit, so both had to do less.
+- ✅ The menu is really hidden during fights (it was transparent, but its logo animation and blurred buttons were still drawn), and nothing in the fight HUD blurs the 3D picture any more.
+- ✅ Scenery that never moves is merged (`scene/perf/batch.ts`): draw calls 178 -> 95 (rooftop), 156 -> 81 (tea stall), 121 -> 62 (wedding), 83 -> 67 (stadium). Put `userData={{ moves: true }}` on animated groups inside `<StaticScenery>`.
+- ✅ Coarser far crowd in the stadium and slightly coarser fighters, no visible difference.
+- ✅ Sharpness follows the frame rate, aiming for 60 (`scene/perf/governor.ts`): steps down within a second or two, never up during a fight, remembered per device (`koshay.sharpness`). Below full sharpness, shadows refresh every second frame.
+- ✅ Extras (reflections, ambient shading) only on separate graphics cards and Apple M chips (`richFx.ts`); they are not switched off mid-fight, because that rebuilds the effects.
+- ✅ Movement is drawn between the 30 match ticks per second (`matchView.setMotion`) and follows the match exactly (`perf/follow.ts`); the match steps right before drawing (`game/matchClock.ts`). Rules and timing of the fight are unchanged.
+- ✅ Freezes removed: the blurred glow on the start banner (0.45-0.84 s), and hit effects are prepared at load instead of at the first slap.
+- ✅ Measured here (Intel graphics, power-saver profile, 1080p, Firefox): tea stall 18-38 -> 62 fps after settling; rooftop and wedding 60-62; stadium dips to about 41 while adjusting, then 62. Key press to movement 164 -> about 27 ms; walking speed unevenness 17% -> 0%.
+- ⬜ While the laptop first slows down there are a few seconds of adjusting, with short stutters (up to about 0.15 s) at each step. The device then starts from the remembered level.
+- ⬜ Not tested on a real phone, a dedicated graphics card or a high-refresh screen. Online, your own moves still wait for the server (network delay plus about 83 ms).

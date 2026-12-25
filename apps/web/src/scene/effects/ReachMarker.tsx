@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Color, DoubleSide, MathUtils, MeshBasicMaterial, RingGeometry, type Group } from 'three'
 import { canReach, isAirborne, REACH } from '@slap/shared'
-import { useMatchView } from '../../game/matchView'
+import { fighterX, useMatchView } from '../../game/matchView'
+import { Follow } from '../perf/follow'
 
 const SPREAD = 0.62 // radians either side of straight ahead
 // Neither colour appears in the floor art, so the marker never reads as paint.
@@ -16,6 +17,8 @@ const IN = new Color('#ff6a1a')
 
 export function ReachMarker() {
   const group = useRef<Group>(null)
+  const warm = useRef(3)
+  const follow = useMemo(() => new Follow(), [])
   const res = useMemo(() => {
     const mat = () => new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, toneMapped: false })
     return {
@@ -41,7 +44,9 @@ export function ReachMarker() {
     const { state, localIndex } = useMatchView.getState()
     const live = state !== null && (state.phase === 'fighting' || state.phase === 'countdown')
     if (!state) {
-      g.visible = false
+      // Drawn (fully transparent) for the first frames, so its shader is ready before the first match.
+      g.visible = warm.current-- > 0
+      res.edgeMat.opacity = res.fillMat.opacity = 0
       return
     }
     const dt = Math.min(rawDt, 0.1)
@@ -49,8 +54,8 @@ export function ReachMarker() {
     const foe = state.fighters[localIndex === 0 ? 1 : 0]
     const inRange = canReach(me, foe)
     const show = live && !isAirborne(me)
-    // Same damping as the character root, so the marker stays glued to the feet.
-    g.position.x = g.visible ? MathUtils.damp(g.position.x, me.x, 18, dt) : me.x
+    // Same motion as the character root, so the marker stays glued to the feet.
+    g.position.x = follow.to(fighterX(localIndex) ?? me.x, dt)
     g.rotation.y = me.facing === 1 ? 0 : Math.PI
     g.visible = true
     res.edgeMat.opacity = MathUtils.damp(res.edgeMat.opacity, show ? (inRange ? 1 : 0.8) : 0, 14, dt)

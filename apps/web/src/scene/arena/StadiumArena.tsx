@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { Sparkles } from '@react-three/drei'
 import { Color, DoubleSide, Quaternion, Vector3 } from 'three'
+import { StaticScenery } from '../perf/StaticScenery'
 import { useGameStore } from '../../state/gameStore'
 import { useRichFx } from '../effects/richFx'
 import { createScreenTexture, createStageTexture } from './textures'
@@ -21,12 +22,14 @@ export function StadiumArena() {
   const quality = useGameStore((s) => s.quality)
   return (
     <group>
-      <Stage />
+      <StaticScenery>
+        <Stage />
+        <Stands />
+        <BigScreen />
+        <LightingRig />
+      </StaticScenery>
       <Floor mirror={rich} />
-      <Stands />
       <Crowd density={quality === 'high' ? 1 : 0.5} />
-      <BigScreen />
-      <LightingRig />
       <Sparkles count={quality === 'high' ? 70 : 30} scale={[9, 5, 7]} position={[0, 3, 0]} size={3} speed={0.25} opacity={0.55} color="#ffe2b8" />
     </group>
   )

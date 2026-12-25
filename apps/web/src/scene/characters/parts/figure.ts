@@ -183,9 +183,10 @@ function rig(p: Piece, weights: (x: number, y: number, z: number) => Influence[]
 /* ------------------------------ pieces ------------------------------ */
 
 const pieces = new Map<string, Piece>()
-/** Grid scale of the pieces being built: 1 on High, coarser on Low (about 40% fewer triangles). */
-let coarse = 1
-const LOW_GRID = 1.3
+/** Grid scale of the pieces being built, coarser on Low. Each figure is drawn up to three times a frame (body, ink, shadow). */
+const HIGH_GRID = 1.15
+const LOW_GRID = 1.4
+let coarse = HIGH_GRID
 const carve = (f: Field, o: SculptOptions) => sculpt(f, { ...o, h: o.h * coarse })
 function piece(name: string, build: () => Piece): Piece {
   const key = `${name}@${coarse}`
@@ -486,7 +487,7 @@ const KEEP = 6
 
 export function acquireFigure(a: CharacterAppearance, low: boolean): BufferGeometry {
   const key = figureKey(a, low)
-  coarse = low ? LOW_GRID : 1
+  coarse = low ? LOW_GRID : HIGH_GRID
   let f = figures.get(key)
   if (!f) {
     f = {

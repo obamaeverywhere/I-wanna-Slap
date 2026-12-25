@@ -58,6 +58,7 @@ export class VfxEngine {
   private readonly koTimer = [0, 0]
   private readonly dustAcc = [0, 0]
   private time = 0
+  private warmFrames = 3
 
   constructor(scene: Object3D) {
     this.root.name = 'MatchEffects'
@@ -71,6 +72,20 @@ export class VfxEngine {
   /** Live particle count (debug / perf). */
   get particleCount(): number {
     return this.particles.count
+  }
+
+  /**
+   * Draws every kind of effect once, invisibly. Browsers finish a shader and upload a picture only when it is
+   * first drawn, which would otherwise freeze the game at the first slap.
+   */
+  private warm(): void {
+    const s = this.spec
+    resetSpec(s)
+    s.y = 1
+    s.alpha = 0
+    s.life = 0.05
+    this.particles.emit(s)
+    this.words.warm()
   }
 
   /* ---------------- events ---------------- */
@@ -117,6 +132,10 @@ export class VfxEngine {
    */
   update(realDt: number, vdt: number, state: MatchState | null, camera: Camera): void {
     this.time += vdt
+    if (this.warmFrames > 0 && !state) {
+      this.warm()
+      this.warmFrames--
+    }
     this.anchors.update(realDt)
 
     if (state) {

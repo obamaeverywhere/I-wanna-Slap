@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { DoubleSide, type Group } from 'three'
+import { StaticScenery } from '../perf/StaticScenery'
 import { useGameStore } from '../../state/gameStore'
 import { GAME_NAME } from '../../game/brand'
 import { Crowd, type SeatRow } from './Crowd'
@@ -19,6 +20,8 @@ import {
   seeded,
 } from './sceneryTextures'
 
+/** Animated: left out of the merged scenery. */
+const MOVES = { moves: true }
 const WALL = '#d8c8ae'
 const BACK_Z = -11
 const SIDE_X = 13
@@ -56,16 +59,18 @@ export function RooftopArena() {
         <meshStandardMaterial map={concrete} roughness={0.95} />
       </mesh>
       <FightFloor map={pati} roughness={0.9} tint="#d8ccc6" />
-      <Parapet />
-      <WaterTank />
-      <StairRoom />
-      <WashingLine />
-      <Plants />
-      {/* Fairy lights criss-crossing above the back of the roof */}
-      <StringLights from={[-SIDE_X + 0.3, 2.9, BACK_Z + 0.3]} to={[-2, 3.4, -4.5]} sag={0.7} count={22} colors={['#ffd27a', '#ff8fc8', '#8fe8ff', '#ffe9b8']} />
-      <StringLights from={[SIDE_X - 0.3, 2.9, BACK_Z + 0.3]} to={[2, 3.4, -4.5]} sag={0.7} count={22} colors={['#ffe9b8', '#ffd27a', '#ff8fc8']} />
-      <StringLights from={[-SIDE_X + 0.3, 2.6, BACK_Z + 0.3]} to={[SIDE_X - 0.3, 2.6, BACK_Z + 0.3]} sag={0.9} count={40} colors={['#ffd27a', '#ffe9b8']} />
-      <Skyline count={high ? 46 : 24} />
+      <StaticScenery>
+        <Parapet />
+        <WaterTank />
+        <StairRoom />
+        <WashingLine />
+        <Plants />
+        {/* Fairy lights criss-crossing above the back of the roof */}
+        <StringLights from={[-SIDE_X + 0.3, 2.9, BACK_Z + 0.3]} to={[-2, 3.4, -4.5]} sag={0.7} count={22} colors={['#ffd27a', '#ff8fc8', '#8fe8ff', '#ffe9b8']} />
+        <StringLights from={[SIDE_X - 0.3, 2.9, BACK_Z + 0.3]} to={[2, 3.4, -4.5]} sag={0.7} count={22} colors={['#ffe9b8', '#ffd27a', '#ff8fc8']} />
+        <StringLights from={[-SIDE_X + 0.3, 2.6, BACK_Z + 0.3]} to={[SIDE_X - 0.3, 2.6, BACK_Z + 0.3]} sag={0.9} count={40} colors={['#ffd27a', '#ffe9b8']} />
+        <Skyline count={high ? 46 : 24} />
+      </StaticScenery>
       <Kites count={high ? 7 : 4} />
       <Crowd rows={ROWS} density={high ? 1 : 0.6} size={1.45} spacing={1.9} brightness={1.7} />
     </group>
@@ -195,7 +200,7 @@ function WashingLine() {
         <cylinderGeometry args={[0.01, 0.01, 14, 4]} />
         <meshBasicMaterial color="#2a2420" />
       </mesh>
-      <group ref={group}>
+      <group ref={group} userData={MOVES}>
         {items.map((it, i) => (
           <group key={i} position={[it.x, lineY - 0.05, -9.6]}>
             <mesh position-y={-it.h / 2} castShadow>

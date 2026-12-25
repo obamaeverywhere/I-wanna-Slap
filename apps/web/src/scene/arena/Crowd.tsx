@@ -242,12 +242,13 @@ export function Crowd({ density = 1, rows = STADIUM_ROWS, brightness = 1, spacin
   const excitement = useRef(0)
 
   const crowd = useMemo(() => {
+    // The stadium's hundreds of small, far fans are built coarser: at full detail they were most of the picture's triangles.
     const fans = seatFans(rows, density, spacing, size)
     const signs = buildSigns(fans.filter((f) => f.pose === POSE.sign), uniforms)
     const flags = buildFlags(fans.filter((f) => f.pose === POSE.flag), uniforms)
     // Flashing lights are left out for people who asked their device for less motion.
     const flashes = prefersReducedMotion() ? [] : [buildFlashes(fans, uniforms)]
-    return { objects: [buildFans(fans, uniforms, density < 1 ? 0.65 : 1, brightness), buildFeetShadows(fans), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
+    return { objects: [buildFans(fans, uniforms, size > 1.2 ? (density < 1 ? 0.65 : 1) : 0.5, brightness), buildFeetShadows(fans), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
   }, [density, rows, brightness, spacing, size, uniforms])
 
   useEffect(

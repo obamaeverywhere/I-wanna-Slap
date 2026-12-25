@@ -38,6 +38,7 @@
 | `creator/`, `photo/`, `scene/characters/parts/`, `ProceduralCharacter.tsx` | Character creator, on-device photo colour sampling, and character meshes. |
 | `scene/characters/animation/` | Per-action animation, blending and facial reactions, timed from the shared frame data. |
 | `scene/effects/`, `scene/camera/cameraFx.ts`, `audio/` | Particles, comic words, shake/focus/slow-mo, post-processing (`PostFX.tsx`; the costly extras are gated by `richFx.ts`), and synthesised audio. |
+| `scene/perf/`, `game/matchClock.ts` | Smoothness: merged static scenery, sharpness that follows the frame rate, exact position following, and the match step that runs just before each drawn frame. |
 | `scene/arena/`, `scene/camera/CameraRig.tsx`, `scene/Fighters.tsx`, `scene/GameCanvas.tsx` | Arena, camera direction and canvas setup. |
 
 ## Rules that keep modules independent

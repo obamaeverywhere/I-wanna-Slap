@@ -5,6 +5,7 @@
  */
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, DoubleSide, InstancedMesh, Object3D, RepeatWrapping } from 'three'
+import { StaticScenery } from '../perf/StaticScenery'
 import { useGameStore } from '../../state/gameStore'
 import { Crowd, type SeatRow } from './Crowd'
 import { FightFloor, GlossyMaterial, StringLights, useTexture } from './parts'
@@ -34,12 +35,14 @@ export function WeddingArena() {
         <GlossyMaterial map={marble} roughness={0.5} strength={0.9} mirror={0.35} />
       </mesh>
       <FightFloor map={rug} roughness={0.95} tint="#c4b8b4" />
-      <Drapes />
-      <Canopy />
-      <LightCurtain strings={high ? 30 : 16} />
-      <Garlands strands={high ? 18 : 10} />
-      <CoupleStage />
-      <GuestTables />
+      <StaticScenery>
+        <Drapes />
+        <Canopy />
+        <LightCurtain strings={high ? 30 : 16} />
+        <Garlands strands={high ? 18 : 10} />
+        <CoupleStage />
+        <GuestTables />
+      </StaticScenery>
       <Crowd rows={ROWS} density={high ? 1 : 0.6} size={1.45} spacing={1.9} brightness={1.75} />
     </group>
   )

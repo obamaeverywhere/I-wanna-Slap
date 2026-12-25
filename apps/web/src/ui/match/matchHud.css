@@ -88,7 +88,6 @@
   border-radius: 16px;
   background: linear-gradient(180deg, rgba(40, 22, 66, 0.88), rgba(18, 10, 31, 0.88));
   box-shadow: inset 0 0 0 2px rgba(255, 243, 224, 0.2), 0 5px 0 rgba(0, 0, 0, 0.4), 0 12px 28px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(8px);
 }
 .clock__time {
   font: 900 42px/0.9 var(--display); color: var(--cream);
@@ -106,7 +105,7 @@
   transform: translateX(-50%);
   width: 44px; height: 36px; border: 0; border-radius: 12px; cursor: pointer;
   display: grid; place-items: center;
-  background: rgba(255, 243, 224, 0.1); backdrop-filter: blur(8px);
+  background: rgba(62, 48, 78, 0.72);
   box-shadow: inset 0 0 0 1.5px rgba(255, 243, 224, 0.22);
   z-index: 6;
   transition: background 0.15s;
@@ -122,17 +121,25 @@
   transform: translateY(-50%);
   text-align: center;
 }
-.banner__inner { display: grid; justify-items: center; gap: 4px; }
+.banner__inner { position: relative; isolation: isolate; display: grid; justify-items: center; gap: 4px; --glow: 255, 90, 60, 0.34; }
+/* The glow is a gradient on purpose: a blurred text-shadow on letters this big froze the game for half a second. */
+.banner__inner::before {
+  content: ''; position: absolute; z-index: -1; inset: -35% -18%;
+  background: radial-gradient(closest-side, rgba(var(--glow)), transparent);
+}
+.banner--go { --glow: 255, 210, 63, 0.5; }
+.banner--ko { --glow: 255, 90, 60, 0.5; }
+.banner--time { --glow: 56, 225, 255, 0.32; }
 .banner__small {
   font: 900 clamp(16px, 2.2vw, 26px)/1 var(--display); text-transform: uppercase; letter-spacing: 0.12em;
-  color: var(--cream); text-shadow: 0 3px 0 var(--ink), 0 0 20px rgba(0, 0, 0, 0.6);
+  color: var(--cream); text-shadow: 0 3px 0 var(--ink);
   padding: 7px 16px; border-radius: 10px; background: rgba(18, 10, 31, 0.55);
 }
 .banner__big {
   font: 900 clamp(64px, 11vw, 150px)/0.95 var(--display);
   color: var(--sun);
   -webkit-text-stroke: clamp(3px, 0.4vw, 5px) var(--ink); paint-order: stroke fill;
-  text-shadow: 0 6px 0 var(--coral), 0 12px 0 var(--ink), 0 20px 44px rgba(255, 90, 60, 0.5);
+  text-shadow: 0 6px 0 var(--coral), 0 12px 0 var(--ink);
   max-width: 100%; text-wrap: balance;
 }
 .banner--count { animation: count-pop 0.95s cubic-bezier(.2, 1.4, .4, 1) both; }
@@ -142,7 +149,7 @@
   18% { transform: scale(1); opacity: 1; }
   100% { transform: scale(0.9); opacity: 1; }
 }
-.banner--go .banner__big { color: var(--cream); text-shadow: 0 6px 0 var(--coral), 0 12px 0 var(--ink), 0 0 60px rgba(255, 210, 63, 0.8); }
+.banner--go .banner__big { color: var(--cream); text-shadow: 0 6px 0 var(--coral), 0 12px 0 var(--ink); }
 .banner--go { animation: go-slam 0.9s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes go-slam {
   0% { transform: scale(2.6) rotate(-8deg); opacity: 0; }
@@ -150,10 +157,10 @@
   75% { transform: scale(1.04) rotate(-4deg); opacity: 1; }
   100% { transform: scale(1.4) rotate(-4deg); opacity: 0; }
 }
-.banner--ko .banner__big { color: var(--coral); text-shadow: 0 6px 0 var(--sun), 0 12px 0 var(--ink), 0 20px 50px rgba(255, 90, 60, 0.7); }
+.banner--ko .banner__big { color: var(--coral); text-shadow: 0 6px 0 var(--sun), 0 12px 0 var(--ink); }
 .banner--ko, .banner--time, .banner--draw { animation: ko-in 0.6s cubic-bezier(.2, 1.5, .4, 1) both; }
 .banner--ko .banner__big { animation: ko-shake 0.45s 0.12s ease-out both; }
-.banner--time .banner__big { color: var(--cyan); text-shadow: 0 6px 0 #1592b0, 0 12px 0 var(--ink), 0 20px 44px rgba(56, 225, 255, 0.45); }
+.banner--time .banner__big { color: var(--cyan); text-shadow: 0 6px 0 #1592b0, 0 12px 0 var(--ink); }
 .banner--draw .banner__big { color: var(--cream); }
 @keyframes ko-in { from { transform: scale(2.2); opacity: 0; } }
 @keyframes ko-shake {
@@ -176,7 +183,7 @@
 }
 .callout--left { left: 14%; --tilt: -6deg; }
 .callout--right { right: 14%; --tilt: 6deg; }
-.callout--counter { color: var(--sun); font-size: clamp(30px, 4vw, 54px); text-shadow: 0 4px 0 var(--coral), 0 8px 0 var(--ink), 0 0 30px rgba(255, 210, 63, 0.6); }
+.callout--counter { color: var(--sun); font-size: clamp(30px, 4vw, 54px); text-shadow: 0 4px 0 var(--coral), 0 8px 0 var(--ink); }
 .callout--blocked { color: var(--cyan); }
 .callout--dodged { color: var(--pink); }
 @keyframes callout {
@@ -260,7 +267,7 @@
   transform: rotate(-3deg);
   animation: ko-in 0.6s 0.1s cubic-bezier(.2, 1.5, .4, 1) both;
 }
-.results__title.is-win { color: var(--sun); text-shadow: 0 6px 0 var(--coral), 0 12px 0 var(--ink), 0 20px 44px rgba(255, 210, 63, 0.45); }
+.results__title.is-win { color: var(--sun); text-shadow: 0 6px 0 var(--coral), 0 12px 0 var(--ink); }
 .results__title.is-lose { color: var(--cream); text-shadow: 0 6px 0 #5b3a8c, 0 12px 0 var(--ink); }
 .results__winner { margin: 4px 0 0; font-weight: 700; opacity: 0.85; }
 .results__score {

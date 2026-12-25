@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Bloom, BrightnessContrast, ChromaticAberration, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { ToneMappingMode, type ChromaticAberrationEffect } from 'postprocessing'
+import { ToneMappingMode, type ChromaticAberrationEffect, type EffectComposer as Composer } from 'postprocessing'
 import { Vector2 } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import { updatePulse } from './fxPulse'
 import { useRichFx } from './richFx'
+import { useSharpness } from '../perf/resolution'
 
 /** Peak chromatic-aberration offset (UV units) at pulse 1. Kept small: a kick, not a filter. */
 const CA_PEAK = 0.0045
@@ -40,6 +41,14 @@ export function PostFX() {
   const quality = useGameStore((s) => s.quality)
   const Shading = useAmbientShading(useRichFx())
   const ca = useRef<ChromaticAberrationEffect>(null)
+  // Full edge smoothing only at full sharpness. Set on the live composer: passing it as a prop would rebuild
+  // every effect and freeze the game for a moment.
+  const [composer, setComposer] = useState<Composer | null>(null) // arrives a moment after mounting
+  const samples = useSharpness((s) => s.level) === 0 ? 4 : 2
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __slapComposer?: unknown }).__slapComposer = composer
+    if (composer && quality === 'high' && composer.multisampling !== samples) composer.multisampling = samples
+  }, [samples, quality, composer])
   const caOffset = useRef(new Vector2(0, 0))
 
   useFrame((_, dt) => {
@@ -62,7 +71,7 @@ export function PostFX() {
     )
   }
   return (
-    <EffectComposer key={Shading ? 'rich' : 'high'} multisampling={4}>
+    <EffectComposer ref={setComposer} key={Shading ? 'rich' : 'high'} multisampling={4}>
       {Shading ? <Shading /> : <></>}
       <Bloom mipmapBlur luminanceThreshold={1.35} luminanceSmoothing={0.35} intensity={0.8} radius={0.72} />
       <ChromaticAberration ref={ca} offset={caOffset.current} radialModulation modulationOffset={0.2} />

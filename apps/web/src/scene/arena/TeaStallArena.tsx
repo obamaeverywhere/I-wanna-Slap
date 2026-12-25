@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CatmullRomCurve3, DoubleSide, Vector3, type Group } from 'three'
+import { StaticScenery } from '../perf/StaticScenery'
 import { useGameStore } from '../../state/gameStore'
 import { Crowd, type SeatRow } from './Crowd'
 import { glow, GlossyMaterial, LightBeam, SkyDome, StringLights, useTexture } from './parts'
@@ -22,6 +23,8 @@ import {
   seeded,
 } from './sceneryTextures'
 
+/** Animated: left out of the merged scenery. */
+const MOVES = { moves: true }
 const SHOP_Z = -12.5
 const PAVEMENT_Z = -10.2
 
@@ -67,17 +70,19 @@ export function TeaStallArena() {
         <ringGeometry args={[STAGE_RADIUS - 0.35, STAGE_RADIUS - 0.3, 96]} />
         <meshStandardMaterial color="#e8e4da" roughness={1} transparent opacity={0.45} />
       </mesh>
-      {/* Pavement */}
-      <mesh position={[0, 0.09, PAVEMENT_Z - 0.4]} receiveShadow>
-        <boxGeometry args={[44, 0.18, 3.2]} />
-        <meshStandardMaterial color="#5a5852" roughness={0.95} />
-      </mesh>
-      <ShopRow />
-      <TeaStall />
-      <Rickshaw position={[-7.4, 0, -6.6]} rotation={0.5} />
-      <StreetLamp position={[-3.2, 0, PAVEMENT_Z]} />
-      <Wires />
-      <Benches />
+      <StaticScenery>
+        {/* Pavement */}
+        <mesh position={[0, 0.09, PAVEMENT_Z - 0.4]} receiveShadow>
+          <boxGeometry args={[44, 0.18, 3.2]} />
+          <meshStandardMaterial color="#5a5852" roughness={0.95} />
+        </mesh>
+        <ShopRow />
+        <TeaStall />
+        <Rickshaw position={[-7.4, 0, -6.6]} rotation={0.5} />
+        <StreetLamp position={[-3.2, 0, PAVEMENT_Z]} />
+        <Wires />
+        <Benches />
+      </StaticScenery>
       <Crowd rows={ROWS} density={high ? 1 : 0.6} size={1.45} spacing={2} brightness={1.6} />
     </group>
   )
@@ -189,7 +194,7 @@ function TeaStall() {
         <cylinderGeometry args={[0.025, 0.04, 0.26, 8]} />
         <meshStandardMaterial color="#b8bcc2" roughness={0.3} metalness={0.8} />
       </mesh>
-      <group ref={steam} position={[-0.9, 0, 0]}>
+      <group ref={steam} userData={MOVES} position={[-0.9, 0, 0]}>
         {[0, 1, 2].map((i) => (
           <mesh key={i}>
             <sphereGeometry args={[1, 10, 8]} />
