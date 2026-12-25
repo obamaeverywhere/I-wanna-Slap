@@ -1,5 +1,6 @@
 import { useGameStore } from '../state/gameStore'
 import { ProceduralCharacter } from './characters/ProceduralCharacter'
+import { GroundShadows } from './effects/GroundShadows'
 import { FIGHTER_X } from './camera/shots'
 
 /**
@@ -14,6 +15,7 @@ export function Fighters() {
   const inMatch = phase === 'match'
   return (
     <>
+      <GroundShadows />
       <ProceduralCharacter
         key={`f0-${a.id}-${JSON.stringify(a)}`}
         appearance={a}

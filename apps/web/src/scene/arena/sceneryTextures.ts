@@ -177,7 +177,7 @@ export function createWindowsTexture(seed: number, wall = '#2a2335') {
 /** Night road: asphalt speckle, a faded centre line and a chalk ring for the fight. */
 export function createRoadTexture() {
   const { c, ctx } = makeCanvas(1024, 1024)
-  ctx.fillStyle = '#2b2a2e'
+  ctx.fillStyle = '#4a484e'
   ctx.fillRect(0, 0, 1024, 1024)
   const rnd = seeded(23)
   for (let i = 0; i < 14000; i++) {
@@ -192,6 +192,17 @@ export function createRoadTexture() {
     g.addColorStop(1, 'rgba(10,10,14,0)')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, 1024, 1024)
+  }
+  // Cracks and tar patches.
+  for (let i = 0; i < 9; i++) {
+    let x = rnd() * 1024
+    let y = rnd() * 1024
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'
+    ctx.lineWidth = 1.5 + rnd() * 2
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    for (let k = 0; k < 10; k++) ctx.lineTo((x += (rnd() - 0.4) * 50), (y += (rnd() - 0.5) * 50))
+    ctx.stroke()
   }
   return repeat(finish(c), 5, 5)
 }
@@ -281,6 +292,87 @@ export function createSignboardTexture(text: string, bg: string, ink: string, su
 }
 
 /** Rolling shutter: grey ribs with a little rust. */
+export function createShopInteriorTexture(kind: 'tailor' | 'hotel' | 'salon') {
+  const W = 1024
+  const H = 464
+  const { c, ctx } = makeCanvas(W, H)
+  const rnd = seeded(kind.length * 7 + 3)
+  const rect = (x: number, y: number, w: number, h: number, col: string) => {
+    ctx.fillStyle = col
+    ctx.fillRect(x, y, w, h)
+  }
+  // Lit back wall and a darker floor, bright in the middle under the tube light.
+  rect(0, 0, W, H, { tailor: '#c99a5c', hotel: '#a9c4b0', salon: '#c98aa0' }[kind])
+  rect(0, H - 70, W, 70, '#5a3a28')
+  if (kind === 'tailor') {
+    // Hanging shirts and panjabis above shelves of folded cloth.
+    rect(30, 60, W - 60, 6, '#4a3020')
+    for (let i = 0; i < 15; i++) {
+      const x = 48 + i * 63
+      const h = 120 + rnd() * 50
+      ctx.fillStyle = ['#d9243d', '#f4f1ea', '#1f7a4a', '#2a5fae', '#ffd23f', '#7a3f8a'][Math.floor(rnd() * 6)]!
+      ctx.beginPath()
+      ctx.moveTo(x + 18, 66)
+      ctx.lineTo(x + 34, 66)
+      ctx.lineTo(x + 54, 92)
+      ctx.lineTo(x + 44, 104)
+      ctx.lineTo(x + 44, 66 + h)
+      ctx.lineTo(x + 8, 66 + h)
+      ctx.lineTo(x + 8, 104)
+      ctx.lineTo(x - 2, 92)
+      ctx.fill()
+      rect(x + 25, 66, 2, h * 0.5, 'rgba(0,0,0,0.25)')
+    }
+    for (let y = 270; y < 390; y += 58) {
+      rect(20, y + 46, W - 40, 8, '#4a3020')
+      for (let x = 30; x < W - 60; x += 58) for (let k = 0; k < 3; k++) rect(x, y + 4 + k * 14, 50, 12, `hsl(${Math.floor(rnd() * 360)} 55% ${38 + rnd() * 25}%)`)
+    }
+  } else if (kind === 'hotel') {
+    for (let x = 0; x < W; x += 40) for (let y = 190; y < H - 70; y += 40) rect(x + 1, y + 1, 38, 38, (x / 40 + (y - 190) / 40) % 2 ? '#e8efe6' : '#cfe0d4')
+    // Menu board, framed picture, tables with plates and pots on the counter.
+    rect(80, 40, 230, 120, '#1c3a2c')
+    for (let k = 0; k < 5; k++) rect(100, 58 + k * 20, 110 + rnd() * 80, 6, '#f0ead0')
+    rect(700, 46, 150, 104, '#7a4a2a')
+    rect(712, 58, 126, 80, '#6ab0d8')
+    rect(712, 104, 126, 34, '#2f8a4a')
+    for (let i = 0; i < 4; i++) {
+      const x = 40 + i * 250
+      rect(x, 330, 190, 14, '#8a5a34')
+      rect(x + 14, 344, 10, 90, '#5a3a20')
+      rect(x + 166, 344, 10, 90, '#5a3a20')
+      ctx.fillStyle = '#c4c8cc'
+      ctx.beginPath()
+      ctx.ellipse(x + 95, 306, 44, 26, 0, 0, Math.PI * 2)
+      ctx.fill()
+      rect(x + 48, 276, 94, 10, '#eef0f2')
+    }
+  } else {
+    for (let i = 0; i < 4; i++) {
+      const x = 40 + i * 250
+      rect(x, 60, 180, 190, '#6a4030')
+      const g = ctx.createLinearGradient(x, 70, x + 160, 240)
+      g.addColorStop(0, '#e8f4fa')
+      g.addColorStop(1, '#8fb4c8')
+      ctx.fillStyle = g
+      ctx.fillRect(x + 10, 70, 160, 170)
+      rect(x, 262, 180, 12, '#f0e6dc')
+      for (let k = 0; k < 6; k++) rect(x + 12 + k * 27, 234 + rnd() * 8, 12, 28, `hsl(${Math.floor(rnd() * 360)} 60% 50%)`)
+      rect(x + 50, 290, 80, 80, '#b3122f')
+      rect(x + 40, 366, 100, 24, '#8a0f24')
+      rect(x + 84, 390, 12, 50, '#9aa0a8')
+    }
+  }
+  // Tube light and falloff toward the edges.
+  rect(W / 2 - 130, 14, 260, 12, '#fffdf0')
+  const v = ctx.createRadialGradient(W / 2, 40, 60, W / 2, 200, 620)
+  v.addColorStop(0, 'rgba(255,236,190,0.28)')
+  v.addColorStop(0.5, 'rgba(60,20,10,0.12)')
+  v.addColorStop(1, 'rgba(20,6,10,0.72)')
+  ctx.fillStyle = v
+  ctx.fillRect(0, 0, W, H)
+  return finish(c)
+}
+
 export function createShutterTexture() {
   const { c, ctx } = makeCanvas(256, 256)
   ctx.fillStyle = '#5b5e66'

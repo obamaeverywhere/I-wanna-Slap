@@ -13,6 +13,7 @@ import { onMatchEvent } from '../../game/matchView'
 import { prefersReducedMotion } from '../camera/cameraFx'
 import { createFanGeometry, LOOK } from './crowd/fanGeometry'
 import { createCrowdUniforms, createFanMaterial, createPropMaterial, LOOKS_WITH_WEIGHT, POSE, type CrowdUniforms } from './crowd/crowdMaterial'
+import { createBlobMaterial } from './blobShadow'
 import { createFlagTexture, createSignTexture, FLAG_CLOTH_U, SIGNS } from './crowd/propTextures'
 
 /** Seating layout shared by the stands geometry and the crowd placement. */
@@ -53,6 +54,9 @@ interface Fan {
   anim: [number, number, number, number]
   look: number
   pose: number
+  /** 0 plain, 1 stripes, 2 checks, 3 panjabi */
+  shirt: number
+  lungi: boolean
 }
 
 const CLOTHES = ['#ff5a3c', '#38e1ff', '#ffd23f', '#ff3d9a', '#7c5cff', '#1fb5a3', '#f4f1ea', '#ff7a3d', '#0b8a5f', '#d9243d']
@@ -96,6 +100,8 @@ function seatFans(rows: readonly SeatRow[], density: number, spacingScale: numbe
         pose = Math.random() < 0.5 ? POSE.sign : POSE.flag
         sinceProp = 0
       }
+      const look = pickLook()
+      const shirt = Math.random()
       list.push({
         x,
         y: row.y,
@@ -103,8 +109,10 @@ function seatFans(rows: readonly SeatRow[], density: number, spacingScale: numbe
         yaw: Math.atan2(-x, -z), // face the stage centre
         scale: (0.88 + Math.random() * 0.24) * size,
         anim: [Math.random() * Math.PI * 2, 5 + Math.random() * 4, pose === POSE.cheer ? 0.1 + Math.random() * 0.08 : 0.015, 0.12 + Math.random() * 0.6],
-        look: pickLook(),
+        look,
         pose,
+        shirt: shirt < 0.4 ? 0 : shirt < 0.62 ? 1 : shirt < 0.8 ? 2 : 3,
+        lungi: Math.random() < (look === LOOK.scarf || look === LOOK.long || look === LOOK.bun ? 0.7 : 0.35), // long skirt or lungi
       })
     }
   }
@@ -141,7 +149,7 @@ function buildFans(fans: Fan[], u: CrowdUniforms, detail: number, brightness: nu
   g.setAttribute('iSkin', colours(() => pick(SKIN), DIM.skin))
   g.setAttribute('iShirt', colours(() => pick(CLOTHES), DIM.clothes))
   g.setAttribute('iHair', colours((f) => (f.look === LOOK.scarf || f.look === LOOK.cap ? pick(CLOTHES) : pick(HAIR)), DIM.hair))
-  g.setAttribute('iStyle', new InstancedBufferAttribute(new Float32Array(fans.flatMap((f) => [f.look, f.pose])), 2))
+  g.setAttribute('iStyle', new InstancedBufferAttribute(new Float32Array(fans.flatMap((f) => [f.look, f.pose, f.shirt, f.lungi ? 1 : 0])), 4))
   return instanced(g, createFanMaterial(u), fans)
 }
 
@@ -171,6 +179,12 @@ function buildFlags(fans: Fan[], u: CrowdUniforms) {
   const mat = createPropMaterial(u, map, 1, true)
   mat.color.setScalar(0.6)
   return { mesh: instanced(g, mat, fans), map }
+}
+
+/** Soft dark spots under the feet, so spectators stand on the ground instead of floating. */
+function buildFeetShadows(fans: Fan[]): InstancedMesh {
+  const g = new PlaneGeometry(0.95, 0.8).rotateX(-Math.PI / 2).translate(0, 0.012, 0.02)
+  return instanced(g, createBlobMaterial(0.6), fans)
 }
 
 /** Phone and camera flashes: rare sparkles that multiply when something big happens. */
@@ -233,7 +247,7 @@ export function Crowd({ density = 1, rows = STADIUM_ROWS, brightness = 1, spacin
     const flags = buildFlags(fans.filter((f) => f.pose === POSE.flag), uniforms)
     // Flashing lights are left out for people who asked their device for less motion.
     const flashes = prefersReducedMotion() ? [] : [buildFlashes(fans, uniforms)]
-    return { objects: [buildFans(fans, uniforms, density < 1 ? 0.65 : 1, brightness), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
+    return { objects: [buildFans(fans, uniforms, density < 1 ? 0.65 : 1, brightness), buildFeetShadows(fans), signs.mesh, flags.mesh, ...flashes], textures: [signs.map, flags.map] }
   }, [density, rows, brightness, spacing, size, uniforms])
 
   useEffect(

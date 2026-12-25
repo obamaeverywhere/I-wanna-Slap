@@ -14,13 +14,14 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
+    "@slap/shared": "*",
+    "n8ao": "^2.1.2",
     "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "socket.io-client": "^4.8.4",
     "three": "^0.187.0",
-    "zustand": "^5.1.0",
-    "@slap/shared": "*"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

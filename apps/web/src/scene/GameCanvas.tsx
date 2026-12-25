@@ -10,6 +10,7 @@ import { Lighting } from './arena/Lighting'
 import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
 import { PostFX } from './effects/PostFX'
+import { dropRichFx, useRichFx } from './effects/richFx'
 import { MatchEffects } from './effects/MatchEffects'
 import { ReachMarker } from './effects/ReachMarker'
 import { CreatorPreview } from '../creator/CreatorPreview'
@@ -51,9 +52,13 @@ export default function GameCanvas() {
   return <Scene key={generation} onCanvas={watch} />
 }
 
+/** DEV only, for speed tests: `?pin` keeps the resolution fixed. */
+const PIN_RESOLUTION = import.meta.env.DEV && new URLSearchParams(window.location.search).has('pin')
+
 function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
   const quality = useGameStore((s) => s.quality)
   const phase = useGameStore((s) => s.phase)
+  const rich = useRichFx()
   const maxDpr = quality === 'high' ? 2 : 1.25
   // Adaptive resolution: PerformanceMonitor lowers the pixel ratio when FPS drops and restores it on recovery.
   const [dprScale, setDprScale] = useState(1)
@@ -67,11 +72,16 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
       shadows={{ type: PCFShadowMap }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 34, near: 0.1, far: 120, position: [0, 2, 8] }}
-      onCreated={({ gl }) => onCanvas(gl.domElement)}
+      onCreated={(state) => {
+        onCanvas(state.gl.domElement)
+        if (import.meta.env.DEV) (window as unknown as { __slapGfx?: unknown }).__slapGfx = state
+      }}
     >
       <ArenaAtmosphere />
       <PerformanceMonitor
-        onDecline={() => setDprScale((s) => Math.max(0.6, s - 0.15))}
+        // The extras must earn their place: they go below about 50 fps. Resolution only drops below 40.
+        bounds={(hz) => (hz > 100 ? [60, 100] : [rich ? Math.min(hz, 60) * 0.85 : 40, 60])}
+        onDecline={() => !PIN_RESOLUTION && !dropRichFx() && setDprScale((s) => Math.max(0.6, s - 0.15))}
         onIncline={() => setDprScale((s) => Math.min(1, s + 0.1))}
       />
       <Suspense fallback={null}>

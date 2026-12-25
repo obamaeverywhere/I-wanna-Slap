@@ -7,7 +7,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, DoubleSide, InstancedMesh, Object3D, RepeatWrapping } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import { Crowd, type SeatRow } from './Crowd'
-import { FightFloor, StringLights, useTexture } from './parts'
+import { FightFloor, GlossyMaterial, StringLights, useTexture } from './parts'
 import { createCanopyTexture, createMarbleTexture, createRugTexture, createSignboardTexture, seeded } from './sceneryTextures'
 
 const WALL_R = 11.5
@@ -31,9 +31,9 @@ export function WeddingArena() {
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2]} receiveShadow>
         <circleGeometry args={[16, 64]} />
-        <meshStandardMaterial map={marble} roughness={0.35} metalness={0.05} />
+        <GlossyMaterial map={marble} roughness={0.5} strength={0.9} mirror={0.35} />
       </mesh>
-      <FightFloor map={rug} roughness={0.95} />
+      <FightFloor map={rug} roughness={0.95} tint="#c4b8b4" />
       <Drapes />
       <Canopy />
       <LightCurtain strings={high ? 30 : 16} />
@@ -57,7 +57,7 @@ function Drapes() {
     <mesh position-y={3.2}>
       {/* CylinderGeometry measures angles from +Z, rings from +X: add π/2. */}
       <cylinderGeometry args={[WALL_R, WALL_R, 6.4, 64, 1, true, ARC_START + Math.PI / 2, ARC_LEN]} />
-      <meshStandardMaterial map={tex} side={DoubleSide} roughness={0.9} />
+      <meshStandardMaterial map={tex} color="#b09a9c" side={DoubleSide} roughness={0.9} />
     </mesh>
   )
 }

@@ -50,7 +50,7 @@ const FINISH: [number, number][] = [
 ]
 
 /** three's physical lighting with N.L bent into a soft two-tone ramp. */
-const RAMPED_LIGHTS = ShaderChunk.lights_physical_pars_fragment.replace(
+export const RAMPED_LIGHTS = ShaderChunk.lights_physical_pars_fragment.replace(
   'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
   `float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
 	float ramp = smoothstep( 0.0, 0.34, dotNL );

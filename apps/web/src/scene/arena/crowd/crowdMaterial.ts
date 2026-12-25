@@ -5,7 +5,8 @@
  *  uExcite  0 (chatting) .. 1 (K.O.): how many fans throw their arms up, and how high they jump
  */
 import { DoubleSide, MeshStandardMaterial, type Texture } from 'three'
-import { ANY_HAIR, LOOK, MOUTH_Y, PART, SHOULDER } from './fanGeometry'
+import { RAMPED_LIGHTS } from '../../characters/parts/materials'
+import { ANY_HAIR, LEGS, LUNGI, LOOK, MOUTH_Y, PART, SHOULDER } from './fanGeometry'
 
 export const POSE = { calm: 0, clap: 1, cheer: 2, sign: 3, flag: 4 } as const
 
@@ -36,8 +37,9 @@ attribute float aLook;
 attribute vec3 iSkin;
 attribute vec3 iShirt;
 attribute vec3 iHair;
-attribute vec2 iStyle; // look, pose
+attribute vec4 iStyle; // look, pose, shirt pattern, lungi (0/1)
 varying vec3 vFan;
+varying vec4 vCloth; // resting x, y, z and which pattern (0 = none)
 // Arm angles: x = raised sideways, y = swung forward (negative for raised arms, which lean back).
 vec2 fanArm() {
 	float pose = iStyle.y;
@@ -69,7 +71,8 @@ export function createFanMaterial(u: CrowdUniforms): MeshStandardMaterial {
         '#include <begin_vertex>',
         /* glsl */ `vec3 transformed = position;
 bool hairy = iStyle.x == ${LOOK.short}.0 || iStyle.x == ${LOOK.long}.0 || iStyle.x == ${LOOK.bun}.0;
-if ( aLook > 0.0 && aLook != iStyle.x && !( aLook == ${ANY_HAIR}.0 && hairy ) ) transformed = vec3( 0.0, 0.5, 0.0 ); // another fan's hairstyle: fold it away
+if ( aLook >= ${LEGS}.0 ) { if ( ( aLook == ${LUNGI}.0 ) != ( iStyle.w > 0.5 ) ) transformed = vec3( 0.0, 0.4, 0.0 ); }
+else if ( aLook > 0.0 && aLook != iStyle.x && !( aLook == ${ANY_HAIR}.0 && hairy ) ) transformed = vec3( 0.0, 0.5, 0.0 ); // another fan's hairstyle: fold it away
 if ( aArm != 0.0 ) {
 	vec3 shoulder = vec3( aArm * ${SHOULDER.x}, ${SHOULDER.y}, 0.0 );
 	transformed = shoulder + turnArm( transformed - shoulder, fanArm() );
@@ -77,9 +80,30 @@ if ( aArm != 0.0 ) {
 if ( aPart == ${PART.mouth}.0 ) transformed.y = ${MOUTH_Y} + ( transformed.y - ${MOUTH_Y} ) * ( 0.45 + fanUp() + ( iStyle.y == ${POSE.cheer}.0 ? 0.6 : 0.0 ) );
 transformed.x += fanSway() * transformed.y;
 transformed.y += fanJump();
-vFan = aPart < 0.5 ? iSkin : aPart < 1.5 ? iShirt : aPart < 2.5 ? iHair : aPart < 3.5 ? vec3( 0.012 ) : aPart < 4.5 ? vec3( 0.16, 0.015, 0.03 ) : iShirt * 0.35;`,
+vFan = aPart < 0.5 ? iSkin : aPart < 1.5 ? iShirt : aPart < 2.5 ? iHair : aPart < 3.5 ? vec3( 0.012 ) : aPart < 4.5 ? vec3( 0.16, 0.015, 0.03 ) : aPart < 5.5 ? ( iStyle.w > 0.5 ? iHair.gbr * 0.6 + iShirt.brg * 0.6 : iShirt.brg * 0.3 + 0.012 ) : vec3( 0.03, 0.018, 0.012 );
+vCloth = vec4( position, aPart == ${PART.shirt}.0 && aArm == 0.0 ? iStyle.z : aLook == ${LUNGI}.0 ? 2.0 : 0.0 );`,
       )
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFan;').replace('#include <color_fragment>', 'diffuseColor.rgb = vFan;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFan;\nvarying vec4 vCloth;')
+      .replace('#include <lights_physical_pars_fragment>', RAMPED_LIGHTS)
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `diffuseColor.rgb = vFan;
+// Clothes: 1 stripes, 2 checks, 3 panjabi placket. Fades out with distance so far rows don't shimmer.
+if ( vCloth.w > 0.5 ) {
+	float across = atan( vCloth.x, vCloth.z ) * 0.16;
+	float near = 1.0 - smoothstep( 0.012, 0.03, fwidth( vCloth.y ) );
+	float bandY = step( 0.5, fract( vCloth.y * 13.0 ) );
+	float bandX = step( 0.5, fract( across * 13.0 ) );
+	float k = vCloth.w < 1.5 ? bandY : vCloth.w < 2.5 ? 0.5 * ( bandX + bandY ) : ( 1.0 - smoothstep( 0.012, 0.018, abs( vCloth.x ) ) ) * step( 0.0, vCloth.z ) * step( 0.46, vCloth.y );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vCloth.w < 2.5 ? diffuseColor.rgb * 0.45 + 0.05 : vec3( 0.55, 0.5, 0.38 ), k * near );
+}
+// Baked shade where the shirt hangs over the legs.
+diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.0, 0.42, vCloth.y );`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `{ float f = pow( 1.0 - saturate( abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ) ), 3.0 ); totalEmissiveRadiance += diffuseColor.rgb * ( 0.03 + 0.4 * f ); }`,
+      )
   }
   m.customProgramCacheKey = () => 'slap-crowd-fan'
   return m

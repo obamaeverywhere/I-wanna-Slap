@@ -1,6 +1,8 @@
 /** Scenery pieces shared by the rooftop, tea stall and wedding arenas. */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BackSide, CatmullRomCurve3, Color, DoubleSide, InstancedMesh, Object3D, Vector3, type Texture } from 'three'
+import { AdditiveBlending, BackSide, CatmullRomCurve3, Color, DoubleSide, InstancedMesh, Object3D, ShaderMaterial, Vector3, type Texture } from 'three'
+import { Reflector } from './Reflector'
+import { useRichFx } from '../effects/richFx'
 import { STAGE_RADIUS } from './StadiumArena'
 
 /** A texture built once for this component and disposed with it. */
@@ -8,6 +10,46 @@ export function useTexture<T extends Texture>(make: () => T): T {
   const t = useMemo(make, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => t.dispose(), [t])
   return t
+}
+
+/** A light brighter than white, so only real lamps bloom and pale floors don't. */
+export const glow = (hex: string, k: number) => new Color(hex).multiplyScalar(k)
+const BULB_GLOW = glow('#ffffff', 2.6)
+
+/** A shaft of light: a cone along local -Y that is brightest at the lamp and melts away at its edges. */
+export function LightBeam({ top, bottom, length, color, opacity }: { top: number; bottom: number; length: number; color: string; opacity: number }) {
+  const mat = useMemo(
+    () =>
+      new ShaderMaterial({
+        uniforms: { uColor: { value: new Color(color) }, uOpacity: { value: opacity } },
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        blending: AdditiveBlending,
+        vertexShader: /* glsl */ `
+varying vec3 vN; varying vec3 vV; varying float vT;
+void main() {
+	vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+	vN = normalMatrix * normal; vV = -mv.xyz; vT = uv.y;
+	gl_Position = projectionMatrix * mv;
+}`,
+        fragmentShader: /* glsl */ `
+varying vec3 vN; varying vec3 vV; varying float vT;
+uniform vec3 uColor; uniform float uOpacity;
+void main() {
+	float facing = abs( dot( normalize( vN ), normalize( vV ) ) );
+	float a = pow( facing, 2.5 ) * vT * ( 0.25 + 0.75 * vT ) * uOpacity;
+	gl_FragColor = vec4( uColor * a, 1.0 );
+}`,
+      }),
+    [color, opacity],
+  )
+  useEffect(() => () => mat.dispose(), [mat])
+  return (
+    <mesh position-y={-length / 2} material={mat}>
+      <cylinderGeometry args={[top, bottom, length, 40, 1, true]} />
+    </mesh>
+  )
 }
 
 /** Sky painted on the inside of a big sphere. Not fogged, not lit. */
@@ -20,12 +62,32 @@ export function SkyDome({ map, radius = 110 }: { map: Texture; radius?: number }
   )
 }
 
+/** Ground that mirrors the scene on computers that can afford it, and is a normal surface elsewhere. */
+export function GlossyMaterial({ map, roughness, strength, mirror = 0.35, metalness = 0 }: { map: Texture; roughness: number; strength: number; mirror?: number; metalness?: number }) {
+  if (!useRichFx()) return <meshStandardMaterial map={map} roughness={roughness} metalness={metalness} />
+  return (
+    <Reflector
+      map={map}
+      resolution={512}
+      blur={[220, 90]}
+      mixBlur={1}
+      mixStrength={strength}
+      mirror={mirror}
+      depthScale={0.6}
+      minDepthThreshold={0.4}
+      maxDepthThreshold={1.3}
+      roughness={roughness}
+      metalness={metalness}
+    />
+  )
+}
+
 /** The fighting floor: a disc the size of the stadium stage, at y = 0. */
-export function FightFloor({ map, radius = STAGE_RADIUS, roughness = 0.8 }: { map: Texture; radius?: number; roughness?: number }) {
+export function FightFloor({ map, radius = STAGE_RADIUS, roughness = 0.8, tint = '#ffffff' }: { map: Texture; radius?: number; roughness?: number; tint?: string }) {
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={0.004} receiveShadow>
       <circleGeometry args={[radius, 96]} />
-      <meshStandardMaterial map={map} roughness={roughness} />
+      <meshStandardMaterial map={map} color={tint} roughness={roughness} />
     </mesh>
   )
 }
@@ -77,7 +139,7 @@ export function StringLights({ from, to, sag = 0.6, count = 16, colors = ['#ffd2
       </mesh>
       <instancedMesh ref={ref} args={[undefined, undefined, bulbs.length]} frustumCulled={false}>
         <sphereGeometry args={[bulb, 8, 6]} />
-        <meshBasicMaterial toneMapped={false} />
+        <meshBasicMaterial color={BULB_GLOW} toneMapped={false} />
       </instancedMesh>
     </group>
   )

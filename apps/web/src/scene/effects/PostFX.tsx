@@ -1,17 +1,35 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Bloom, ChromaticAberration, EffectComposer, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, BrightnessContrast, ChromaticAberration, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type ChromaticAberrationEffect } from 'postprocessing'
 import { Vector2 } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import { updatePulse } from './fxPulse'
+import { useRichFx } from './richFx'
 
 /** Peak chromatic-aberration offset (UV units) at pulse 1. Kept small: a kick, not a filter. */
 const CA_PEAK = 0.0045
 
+type AmbientShading = typeof import('./AmbientShading').AmbientShading
+
+/** Loaded only where it is used, so phones don't download it. If it can't load, the game just goes without. */
+function useAmbientShading(wanted: boolean): AmbientShading | null {
+  const [mod, setMod] = useState<{ Shading: AmbientShading } | null>(null)
+  useEffect(() => {
+    if (!wanted || mod) return
+    let live = true
+    import('./AmbientShading').then((m) => live && setMod({ Shading: m.AmbientShading }), () => {})
+    return () => {
+      live = false
+    }
+  }, [wanted, mod])
+  return wanted && mod ? mod.Shading : null
+}
+
 /**
  * Post-processing stack.
- * High: MSAA, bloom on emissive and very bright surfaces, impact chromatic-aberration pulse, vignette, ACES tone mapping.
+ * Rich (computers that keep up, see richFx.ts): High plus ambient shading (N8AO, half resolution).
+ * High: MSAA, bloom on real light sources (brighter than white; pale floors stay below the threshold), impact chromatic-aberration pulse, vignette, ACES tone mapping.
  * Low: SMAA, vignette and tone mapping only (cheap on mobile GPUs).
  * The Canvas is created with `flat` (no renderer tone mapping) because tone mapping happens here.
  *
@@ -20,6 +38,7 @@ const CA_PEAK = 0.0045
  */
 export function PostFX() {
   const quality = useGameStore((s) => s.quality)
+  const Shading = useAmbientShading(useRichFx())
   const ca = useRef<ChromaticAberrationEffect>(null)
   const caOffset = useRef(new Vector2(0, 0))
 
@@ -37,15 +56,20 @@ export function PostFX() {
         <SMAA />
         <Vignette offset={0.3} darkness={0.6} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <HueSaturation saturation={0.1} />
+        <BrightnessContrast contrast={0.06} />
       </EffectComposer>
     )
   }
   return (
-    <EffectComposer multisampling={4}>
-      <Bloom mipmapBlur luminanceThreshold={0.9} luminanceSmoothing={0.2} intensity={0.75} radius={0.7} />
+    <EffectComposer key={Shading ? 'rich' : 'high'} multisampling={4}>
+      {Shading ? <Shading /> : <></>}
+      <Bloom mipmapBlur luminanceThreshold={1.35} luminanceSmoothing={0.35} intensity={0.8} radius={0.72} />
       <ChromaticAberration ref={ca} offset={caOffset.current} radialModulation modulationOffset={0.2} />
-      <Vignette offset={0.25} darkness={0.7} />
+      <Vignette offset={0.25} darkness={0.62} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <HueSaturation saturation={0.1} />
+      <BrightnessContrast contrast={0.06} />
     </EffectComposer>
   )
 }

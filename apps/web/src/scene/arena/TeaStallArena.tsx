@@ -5,14 +5,15 @@
  */
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { AdditiveBlending, CatmullRomCurve3, DoubleSide, Vector3, type Group } from 'three'
+import { CatmullRomCurve3, DoubleSide, Vector3, type Group } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import { Crowd, type SeatRow } from './Crowd'
-import { SkyDome, StringLights, useTexture } from './parts'
+import { glow, GlossyMaterial, LightBeam, SkyDome, StringLights, useTexture } from './parts'
 import { STAGE_RADIUS } from './StadiumArena'
 import {
   createRickshawArtTexture,
   createRoadTexture,
+  createShopInteriorTexture,
   createShutterTexture,
   createSignboardTexture,
   createSkyTexture,
@@ -55,7 +56,7 @@ export function TeaStallArena() {
       <SkyDome map={sky} />
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2]} receiveShadow>
         <planeGeometry args={[44, 26]} />
-        <meshStandardMaterial map={road} roughness={0.92} />
+        <GlossyMaterial map={road} roughness={0.7} strength={2.2} mirror={0.25} />
       </mesh>
       {/* Chalk ring marking the fight */}
       <mesh rotation-x={-Math.PI / 2} position-y={0.006}>
@@ -85,8 +86,9 @@ export function TeaStallArena() {
 function ShopRow() {
   const shutter = useTexture(() => createShutterTexture())
   const windows = useMemo(() => [5, 6, 7].map((s) => createWindowsTexture(s, '#3a3440')), [])
+  const interiors = useMemo(() => (['tailor', 'hotel', 'salon'] as const).map(createShopInteriorTexture), [])
   const signs = useMemo(() => SHOPS.map((s) => createSignboardTexture(s.name, s.bg, s.ink)), [])
-  useEffect(() => () => [...windows, ...signs].forEach((t) => t.dispose()), [windows, signs])
+  useEffect(() => () => [...windows, ...signs, ...interiors].forEach((t) => t.dispose()), [windows, signs, interiors])
   const shops = useMemo(() => {
     const rnd = seeded(19)
     return SHOPS.map((_, i) => ({ x: -17.5 + i * 7, h: 7 + rnd() * 4, open: i === 1 || i === 3 || i === 5, wall: ['#7a5a4a', '#5a6a7a', '#8a7a5a', '#6a4a5a'][i % 4]! }))
@@ -103,7 +105,7 @@ function ShopRow() {
           {/* Ground floor: open shop (lit inside) or rolled-down shutter */}
           <mesh position={[0, 1.4, 0]}>
             <planeGeometry args={[6.2, 2.8]} />
-            {s.open ? <meshBasicMaterial color="#ffd9a0" toneMapped={false} /> : <meshStandardMaterial map={shutter} roughness={0.6} metalness={0.4} />}
+            {s.open ? <meshBasicMaterial map={interiors[(i - 1) / 2]} toneMapped={false} color="#d8d0c8" /> : <meshStandardMaterial map={shutter} roughness={0.6} metalness={0.4} />}
           </mesh>
           {s.open && <pointLight position={[0, 1.6, 1.2]} color="#ffcf8a" intensity={10} distance={7} decay={2} />}
           {/* Signboard */}
@@ -177,7 +179,7 @@ function TeaStall() {
       </mesh>
       <mesh position={[-0.9, 1.2, 0.3]}>
         <planeGeometry args={[0.25, 0.1]} />
-        <meshBasicMaterial color="#ff7a2a" toneMapped={false} />
+        <meshBasicMaterial color={glow('#ff7a2a', 2.5)} toneMapped={false} />
       </mesh>
       <mesh position={[-0.9, 1.6, 0]}>
         <cylinderGeometry args={[0.15, 0.22, 0.32, 16]} />
@@ -220,7 +222,7 @@ function TeaStall() {
           </mesh>
           <mesh>
             <sphereGeometry args={[0.08, 12, 8]} />
-            <meshBasicMaterial color="#fff2c8" toneMapped={false} />
+            <meshBasicMaterial color={glow('#fff2c8', 3)} toneMapped={false} />
           </mesh>
         </group>
       ))}
@@ -299,13 +301,12 @@ function StreetLamp({ position }: { position: [number, number, number] }) {
       </mesh>
       <mesh position={[1.2, 6.05, 0.85]}>
         <sphereGeometry args={[0.16, 12, 8]} />
-        <meshBasicMaterial color="#ffb050" toneMapped={false} />
+        <meshBasicMaterial color={glow('#ffb050', 4)} toneMapped={false} />
       </mesh>
       {/* Faint light cone */}
-      <mesh position={[1.2, 3.1, 0.85]}>
-        <cylinderGeometry args={[0.15, 2.4, 5.9, 24, 1, true]} />
-        <meshBasicMaterial color="#ffa040" transparent opacity={0.07} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} />
-      </mesh>
+      <group position={[1.2, 6.05, 0.85]}>
+        <LightBeam top={0.15} bottom={2.4} length={5.9} color="#ffa040" opacity={0.22} />
+      </group>
       <pointLight position={[1.2, 5.6, 0.85]} color="#ffa64a" intensity={40} distance={14} decay={2} />
     </group>
   )

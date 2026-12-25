@@ -153,3 +153,11 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ Tested in a test browser: cycling, the scene changing, saving across reloads, Random across matches, Low graphics in every arena, menu fit at 3 screen sizes, fights in each arena; no errors.
 - ✅ Online, both players see the room creator's arena. The creator can change it in the room between matches; the server checks who asks, accepts only known arenas, limits how fast it changes, and rolls Random once per match for both. Tested with two browsers: join, change, Random, match, reconnect, leave; and the new client against the previous server.
 - ⬜ Frame rate in the new arenas is untested on real phones (Low graphics uses fewer buildings, kites, lights and spectators).
+
+## Graphics upgrade 2026-12-25
+- ✅ Everyone: soft shadows under fighters and spectators, spectators with legs, lungis/skirts and patterned clothes plus the fighters' cartoon shading, soft-edged light beams, lamps that glow while pale floors no longer do, painted shop interiors, detailed road, colour and light rebalanced per arena.
+- ✅ Computers that keep up ("extras", `effects/richFx.ts`): ambient shading (`AmbientShading.tsx`, its own download) and reflective floors in the stadium, tea stall and wedding hall. Off on touch devices; switched off for the visit when the frame rate drops below about 50, before resolution is lowered.
+- ✅ Fixed a graphics-memory leak when switching arenas (reflection buffers and environment maps were never freed): steady over 6 full cycles, was +9 textures per cycle.
+- ✅ Speed on this computer's Intel graphics at 1080p, old and new builds alternated: High without extras is unchanged; extras add about 20 ms a frame, and were seen switching themselves off.
+- ✅ Checked: all arenas, hit and K.O. effects, character editor, Low, phone-size screens, lost 3D context still rebuilds on Low.
+- ⬜ Not tested on a real phone or a computer with a dedicated graphics card.

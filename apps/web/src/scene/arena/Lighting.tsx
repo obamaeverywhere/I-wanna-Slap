@@ -34,6 +34,7 @@ export function Lighting() {
         shadow-mapSize={[shadowSize, shadowSize]}
         shadow-bias={-0.0002}
         shadow-normalBias={0.02}
+        shadow-radius={2.5}
         shadow-camera-near={4}
         shadow-camera-far={20}
       />
@@ -41,8 +42,9 @@ export function Lighting() {
       <spotLight position={[6, 5, -5]} target={target} angle={0.6} penumbra={1} intensity={look.rimRight.intensity} color={look.rimRight.color} />
       <directionalLight position={[0, 3, 10]} intensity={look.front.intensity} color={look.front.color} />
 
-      {/* Keyed by arena: the environment is rendered once (frames=1), so a new arena needs a new one. */}
-      <Environment key={look.env.key + look.env.left + look.env.right} resolution={256} frames={1}>
+      {/* One environment for the whole visit: it redraws itself when the arena's colours change (its children
+          change). A new one per arena would leak, because three.js never frees the filtered copy. */}
+      <Environment resolution={256} frames={1}>
         <Lightformer form="rect" intensity={2.5} color={look.env.key} position={[0, 6, 4]} scale={[8, 2, 1]} />
         <Lightformer form="rect" intensity={3} color={look.env.left} position={[-8, 2, -4]} rotation-y={Math.PI / 3} scale={[4, 6, 1]} />
         <Lightformer form="rect" intensity={3} color={look.env.right} position={[8, 2, -4]} rotation-y={-Math.PI / 3} scale={[4, 6, 1]} />

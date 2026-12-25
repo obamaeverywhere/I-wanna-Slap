@@ -8,7 +8,7 @@ import { DoubleSide, type Group } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import { GAME_NAME } from '../../game/brand'
 import { Crowd, type SeatRow } from './Crowd'
-import { FightFloor, SkyDome, StringLights, useTexture } from './parts'
+import { glow, FightFloor, SkyDome, StringLights, useTexture } from './parts'
 import {
   createClothTexture,
   createConcreteTexture,
@@ -55,7 +55,7 @@ export function RooftopArena() {
         <planeGeometry args={[SIDE_X * 2, 19]} />
         <meshStandardMaterial map={concrete} roughness={0.95} />
       </mesh>
-      <FightFloor map={pati} roughness={0.9} />
+      <FightFloor map={pati} roughness={0.9} tint="#d8ccc6" />
       <Parapet />
       <WaterTank />
       <StairRoom />
@@ -142,7 +142,7 @@ function StairRoom() {
       </mesh>
       <mesh position={[-0.6, 2.25, 1.5]}>
         <sphereGeometry args={[0.09, 12, 8]} />
-        <meshBasicMaterial color="#fff0c0" toneMapped={false} />
+        <meshBasicMaterial color={glow('#fff0c0', 2.5)} toneMapped={false} />
       </mesh>
       <pointLight position={[-0.6, 2.2, 1.9]} color="#ffd9a0" intensity={6} distance={5} decay={2} />
       {/* Dish antenna */}
