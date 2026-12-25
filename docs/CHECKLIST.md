@@ -174,3 +174,10 @@ Cause: this laptop reaches its long-term power limit after about 7 seconds of pl
 - ✅ Measured here (Intel graphics, power-saver profile, 1080p, Firefox on a hidden screen, a fight on a hot laptop): was 18-42 fps in the tea stall; now 55-62 most of the time in every arena, at 56-100% sharpness, dipping to about 45 for a few seconds while it adjusts. With other heavy programs running it can still drop to the 30s. Key press to movement 164 -> about 28 ms; walking speed unevenness 17% -> 0%.
 - ⬜ While the laptop first slows down there are a few seconds of adjusting, with short stutters (up to about 0.15 s) at each step. The device then starts from the remembered level.
 - ⬜ Not tested on a real phone, a dedicated graphics card or a high-refresh screen. Online, your own moves still wait for the server (network delay plus about 83 ms).
+
+## Phone picture 2026-12-25
+- ✅ Ink outlines never get thinner than about a pixel and a half (`inkView` in `parts/materials.ts`); at a phone's lower sharpness they broke into dots.
+- ✅ Phones keep 4x edge smoothing at every sharpness level, and the picture never goes below 1.25 pixels per CSS pixel on fine screens (Low could reach 518x252).
+- ✅ Sideways phones: smaller clock, pause beside the sound button, fighters framed lower, so the HUD no longer covers heads and pop-ups.
+- ✅ On screens under 385px tall, pause sits left of DODGE instead of overlapping it.
+- ⬜ Checked only with phone-size screens in a desktop browser, not on a real phone.

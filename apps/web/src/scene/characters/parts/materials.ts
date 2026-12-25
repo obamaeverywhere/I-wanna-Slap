@@ -153,11 +153,21 @@ diffuseColor.rgb = creaseTint;`,
 /** Elbow helper bones (see BONES in figure.ts): the line thins out there so folds stay clean. */
 const ELBOWS = [12, 22]
 
-/** Ink outline: back faces pushed out along the normal. */
+/** Height of the drawn picture in pixels (figure.ts keeps it current). */
+export const inkView = { value: 1080 }
+
+/**
+ * Ink outline: back faces pushed out along the normal. On small or less sharp pictures the line would be thinner
+ * than a pixel and break into dots, so it never gets thinner than about a pixel and a half.
+ */
 function outlineMaterial(width: number) {
   const m = new MeshBasicMaterial({ color: '#1a0d1c', side: BackSide, fog: true })
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf;').replace('#include <begin_vertex>', `float ink = ${width.toFixed(4)};
+    s.uniforms.uInkView = inkView
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; uniform float uInkView;').replace('#include <begin_vertex>', `float ink = ${width.toFixed(4)};
+float inkDist = -( viewMatrix * modelMatrix * vec4( 0.0, 1.0, 0.0, 1.0 ) ).z;
+float inkPixel = 2.0 * inkDist / ( projectionMatrix[ 1 ][ 1 ] * uInkView * length( modelMatrix[ 1 ].xyz ) );
+ink = max( ink, min( 1.5 * inkPixel, 0.02 ) );
 for ( int i = 0; i < 4; i ++ ) if ( int( skinIndex[ i ] + 0.5 ) == ${ELBOWS[0]} || int( skinIndex[ i ] + 0.5 ) == ${ELBOWS[1]} ) ink *= 1.0 - smoothstep( 0.0, 0.2, skinWeight[ i ] );
 // No line along a top's piped openings, where it would fight with the skin underneath.
 if ( int( surf.x + 0.01 ) == ${SLOT.top} ) ink *= 1.0 - smoothstep( -0.012, 0.0, surf.w );

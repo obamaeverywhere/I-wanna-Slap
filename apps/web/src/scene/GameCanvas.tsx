@@ -64,7 +64,8 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
   const maxDpr = quality === 'high' ? 2 : 1.25
   // Sharpness follows the frame rate (perf/governor.ts).
   const level = useSharpness((s) => s.level)
-  const dpr = Math.max(0.6, Math.min(window.devicePixelRatio, maxDpr) * (PIN_RESOLUTION ? 1 : LEVELS[level]!))
+  // Phone screens are so fine that anything below 1.25 looks smeared, and it is already cheap to draw there.
+  const dpr = Math.max(window.devicePixelRatio >= 2 ? 1.25 : 0.6, Math.min(window.devicePixelRatio, maxDpr) * (PIN_RESOLUTION ? 1 : LEVELS[level]!))
 
   return (
     <Canvas

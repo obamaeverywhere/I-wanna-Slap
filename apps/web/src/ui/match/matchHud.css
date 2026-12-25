@@ -302,6 +302,19 @@
 }
 
 /* Touch-only devices: the keyboard table is noise; the touch line stays. */
+/* Phones held sideways: a flat clock, and the pause button beside the sound button instead of over the fighters. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .mhud { --clock-h: 44px; --hud-pad-top: max(8px, env(safe-area-inset-top)); }
+  .clock { min-width: 60px; padding: 5px 10px; border-radius: 11px; gap: 2px; }
+  .clock__time { font-size: 26px; }
+  .clock__round { font-size: 8px; }
+  .hbar__frame { height: 16px; }
+  .touch-ui .mhud__pause {
+    left: auto; right: calc(54px + env(safe-area-inset-right)); top: calc(96px + env(safe-area-inset-top));
+    transform: none; width: 40px; height: 32px;
+  }
+}
+
 @media (hover: none) and (pointer: coarse) {
   .help__table:not(.has-pad) { display: none; }
   .help__table.has-pad tr > :first-child { display: none; } /* no keyboard: show the controller column only */
@@ -322,3 +335,8 @@
 
 /* Controls help with a controller column needs room for three columns. */
 .mpanel:has(.help__table.has-pad) { width: min(720px, 100%); }
+
+/* On the shortest phones the dodge button reaches up to the pause button, so pause steps to its left. */
+@media (max-height: 385px) and (orientation: landscape) {
+  .touch-ui .mhud__pause { right: calc(96px + env(safe-area-inset-right, 0px)); }
+}

@@ -72,6 +72,8 @@ export function CameraRig() {
         k = 3.2
         tmpTarget.set(mid, MATCH_FRAMING.targetY + lift * 0.42, 0)
         fov = MATCH_FRAMING.fov
+        // Phones held sideways: the clock takes a big part of the height, so the fighters stand lower.
+        if (size.height < 500 && !portrait) shiftY = -0.06
       }
     } else {
       // menu, lobby, or match before the first state arrives

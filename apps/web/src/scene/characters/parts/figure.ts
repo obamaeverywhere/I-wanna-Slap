@@ -5,7 +5,7 @@
  *
  * Proportions never rebuild geometry: they live in the bone inverses (see `updateInverses`).
  */
-import { BufferAttribute, BufferGeometry, Euler, Matrix4, Object3D, Quaternion, Skeleton, SkinnedMesh, SphereGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type Bone, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, Euler, Matrix4, Object3D, Quaternion, Skeleton, SkinnedMesh, SphereGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3, Vector2, Vector3, type Bone, type Material } from 'three'
 import type { Accessory, BottomStyle, BrowStyle, CharacterAppearance, FaceShape, HairStyle, TopStyle } from '@slap/shared'
 import { RIG, type BoneName, type RigBones } from '../rig'
 import {
@@ -52,7 +52,7 @@ import {
   skull,
   type Hat,
 } from './headFields'
-import { SLOT } from './materials'
+import { inkView, SLOT } from './materials'
 import { MOUTHS, type MouthShape } from './textures'
 import { project, sculpt, sstep, type Field, type Piece, type SculptOptions, type V3 } from './sculpt'
 
@@ -642,9 +642,14 @@ const MID: [SkinBone, BoneName, BoneName, Quaternion][] = [
   ['RightKneeMid', 'RightUpLeg', 'RightLeg', identity],
 ]
 
+const viewSize = new Vector2()
+
 export function createFigure(geometry: BufferGeometry, toon: Material, ink: Material, number: Material): Figure {
   const mesh = new FigureMesh(geometry, toon)
   const outline = new SkinnedMesh(geometry, ink)
+  outline.onBeforeRender = (renderer) => {
+    inkView.value = renderer.getDrawingBufferSize(viewSize).y
+  }
   const decal = new SkinnedMesh(numberGeometry(), number)
   mesh.castShadow = mesh.receiveShadow = true
   decal.receiveShadow = true

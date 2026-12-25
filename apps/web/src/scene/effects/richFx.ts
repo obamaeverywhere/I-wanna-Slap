@@ -8,7 +8,7 @@ import { create } from 'zustand'
 import { isStrongGpu } from './gpu'
 import { useGameStore } from '../../state/gameStore'
 
-const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches === true
+export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches === true
 /** DEV only, for tests: `?plain` starts without the extras, `?rich` with them on any graphics chip. */
 const flag = (name: string) => import.meta.env.DEV && new URLSearchParams(window.location.search).has(name)
 

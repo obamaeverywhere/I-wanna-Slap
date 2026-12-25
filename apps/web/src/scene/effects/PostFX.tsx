@@ -5,7 +5,7 @@ import { ToneMappingMode, type ChromaticAberrationEffect, type EffectComposer as
 import { Vector2 } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import { updatePulse } from './fxPulse'
-import { useRichFx } from './richFx'
+import { isTouchDevice, useRichFx } from './richFx'
 import { useSharpness } from '../perf/resolution'
 
 /** Peak chromatic-aberration offset (UV units) at pulse 1. Kept small: a kick, not a filter. */
@@ -41,10 +41,11 @@ export function PostFX() {
   const quality = useGameStore((s) => s.quality)
   const Shading = useAmbientShading(useRichFx())
   const ca = useRef<ChromaticAberrationEffect>(null)
-  // Full edge smoothing only at full sharpness. Set on the live composer: passing it as a prop would rebuild
+  // Less edge smoothing below full sharpness, except on phones: their chips smooth almost for free, and
+  // without it the lower sharpness turns into visible stairs. Set on the live composer: passing it as a prop would rebuild
   // every effect and freeze the game for a moment.
   const [composer, setComposer] = useState<Composer | null>(null) // arrives a moment after mounting
-  const samples = useSharpness((s) => s.level) === 0 ? 4 : 2
+  const samples = useSharpness((s) => s.level) === 0 || isTouchDevice() ? 4 : 2
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __slapComposer?: unknown }).__slapComposer = composer
     if (composer && quality === 'high' && composer.multisampling !== samples) composer.multisampling = samples
