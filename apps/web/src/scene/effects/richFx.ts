@@ -9,6 +9,8 @@ import { isStrongGpu } from './gpu'
 import { useGameStore } from '../../state/gameStore'
 
 export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches === true
+/** Touch devices with a fine screen: phones and tablets. */
+export const isPhoneScreen = () => isTouchDevice() && window.devicePixelRatio >= 2
 /** DEV only, for tests: `?plain` starts without the extras, `?rich` with them on any graphics chip. */
 const flag = (name: string) => import.meta.env.DEV && new URLSearchParams(window.location.search).has(name)
 

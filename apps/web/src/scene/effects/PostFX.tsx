@@ -5,7 +5,7 @@ import { ToneMappingMode, type ChromaticAberrationEffect, type EffectComposer as
 import { Vector2 } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import { updatePulse } from './fxPulse'
-import { isTouchDevice, useRichFx } from './richFx'
+import { isPhoneScreen, isTouchDevice, useRichFx } from './richFx'
 import { useSharpness } from '../perf/resolution'
 
 /** Peak chromatic-aberration offset (UV units) at pulse 1. Kept small: a kick, not a filter. */
@@ -30,6 +30,7 @@ function useAmbientShading(wanted: boolean): AmbientShading | null {
 /**
  * Post-processing stack.
  * Rich (computers that keep up, see richFx.ts): High plus ambient shading (N8AO, half resolution).
+ * Phones on High: no chromatic aberration; no bloom once the sharpness governor has stepped down.
  * High: MSAA, bloom on real light sources (brighter than white; pale floors stay below the threshold), impact chromatic-aberration pulse, vignette, ACES tone mapping.
  * Low: SMAA, vignette and tone mapping only (cheap on mobile GPUs).
  * The Canvas is created with `flat` (no renderer tone mapping) because tone mapping happens here.
@@ -45,7 +46,12 @@ export function PostFX() {
   // without it the lower sharpness turns into visible stairs. Set on the live composer: passing it as a prop would rebuild
   // every effect and freeze the game for a moment.
   const [composer, setComposer] = useState<Composer | null>(null) // arrives a moment after mounting
-  const samples = useSharpness((s) => s.level) === 0 || isTouchDevice() ? 4 : 2
+  const level = useSharpness((s) => s.level)
+  const samples = level === 0 || isTouchDevice() ? 4 : 2
+  // Phones never get the colour-split kick (a full-screen pass for a brief effect), and a phone that can't keep up
+  // gives up the glow before any sharpness (see PHONE_DPR in GameCanvas).
+  const phone = isPhoneScreen()
+  const glow = !phone || level === 0
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __slapComposer?: unknown }).__slapComposer = composer
     if (composer && quality === 'high' && composer.multisampling !== samples) composer.multisampling = samples
@@ -72,10 +78,10 @@ export function PostFX() {
     )
   }
   return (
-    <EffectComposer ref={setComposer} key={Shading ? 'rich' : 'high'} multisampling={4}>
+    <EffectComposer ref={setComposer} key={Shading ? 'rich' : glow ? 'high' : 'lite'} multisampling={4}>
       {Shading ? <Shading /> : <></>}
-      <Bloom mipmapBlur luminanceThreshold={1.35} luminanceSmoothing={0.35} intensity={0.8} radius={0.72} />
-      <ChromaticAberration ref={ca} offset={caOffset.current} radialModulation modulationOffset={0.2} />
+      {glow ? <Bloom mipmapBlur luminanceThreshold={1.35} luminanceSmoothing={0.35} intensity={0.8} radius={0.72} /> : <></>}
+      {phone ? <></> : <ChromaticAberration ref={ca} offset={caOffset.current} radialModulation modulationOffset={0.2} />}
       <Vignette offset={0.25} darkness={0.62} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <HueSaturation saturation={0.1} />

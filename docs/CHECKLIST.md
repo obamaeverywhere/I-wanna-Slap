@@ -182,3 +182,5 @@ Cause: this laptop reaches its long-term power limit after about 7 seconds of pl
 - ✅ On screens under 385px tall, pause sits left of DODGE instead of overlapping it.
 - ⬜ Checked only with phone-size screens in a desktop browser, not on a real phone.
 - ✅ Removed real-time cast shadows in every arena (long dark shapes on the floor, patches on the fighters; user feedback). Only soft contact spots under the feet remain (`GroundShadows.tsx`).
+- ✅ Phones on High keep their pixels: the sharpness steps are 2, 2, 1.85, 1.7, 1.6 (was down to 1.25, a visibly stretched picture). The first step down switches the bloom off instead; phones never run the chromatic-aberration pass.
+- ⬜ Phone speed with the sharper floor is unmeasured (no real phone). Low is unchanged at 1.25: it is the speed setting.

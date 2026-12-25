@@ -8,7 +8,7 @@ import { Lighting } from './arena/Lighting'
 import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
 import { PostFX } from './effects/PostFX'
-import { dropRichFx, useRichFx } from './effects/richFx'
+import { dropRichFx, isPhoneScreen, useRichFx } from './effects/richFx'
 import { LEVELS } from './perf/governor'
 import { feedFrame, restartGovernor, useSharpness } from './perf/resolution'
 import { stepMatchClock } from '../game/matchClock'
@@ -54,6 +54,9 @@ export default function GameCanvas() {
   return <Scene key={generation} onCanvas={watch} />
 }
 
+/** Picture scale per sharpness level on phones (High). The first step down only switches the glow off. */
+const PHONE_DPR = [2, 2, 1.85, 1.7, 1.6] as const
+
 /** DEV only, for speed tests: `?pin` keeps the resolution fixed. */
 const PIN_RESOLUTION = import.meta.env.DEV && new URLSearchParams(window.location.search).has('pin')
 
@@ -64,7 +67,10 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
   // Sharpness follows the frame rate (perf/governor.ts).
   const level = useSharpness((s) => s.level)
   // Phone screens are so fine that anything below 1.25 looks smeared, and it is already cheap to draw there.
-  const dpr = Math.max(window.devicePixelRatio >= 2 ? 1.25 : 0.6, Math.min(window.devicePixelRatio, maxDpr) * (PIN_RESOLUTION ? 1 : LEVELS[level]!))
+  let dpr = Math.max(window.devicePixelRatio >= 2 ? 1.25 : 0.6, Math.min(window.devicePixelRatio, maxDpr) * (PIN_RESOLUTION ? 1 : LEVELS[level]!))
+  // Phones on High keep their pixels: a stretched picture is what looks wrong there. They give up the glow
+  // first (PostFX) and never go below 1.6.
+  if (quality === 'high' && isPhoneScreen()) dpr = Math.min(window.devicePixelRatio, PIN_RESOLUTION ? 2 : PHONE_DPR[level]!)
 
   return (
     <Canvas
