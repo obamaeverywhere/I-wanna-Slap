@@ -57,7 +57,7 @@ export function TeaStallArena() {
   return (
     <group>
       <SkyDome map={sky} />
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2]}>
         <planeGeometry args={[44, 26]} />
         <GlossyMaterial map={road} roughness={0.7} strength={2.2} mirror={0.25} />
       </mesh>
@@ -72,7 +72,7 @@ export function TeaStallArena() {
       </mesh>
       <StaticScenery>
         {/* Pavement */}
-        <mesh position={[0, 0.09, PAVEMENT_Z - 0.4]} receiveShadow>
+        <mesh position={[0, 0.09, PAVEMENT_Z - 0.4]}>
           <boxGeometry args={[44, 0.18, 3.2]} />
           <meshStandardMaterial color="#5a5852" roughness={0.95} />
         </mesh>
@@ -147,7 +147,7 @@ function TeaStall() {
   return (
     <group position={[5.2, 0, -8.6]} rotation-y={-0.2}>
       {/* Wooden counter */}
-      <mesh position-y={0.55} castShadow receiveShadow>
+      <mesh position-y={0.55}>
         <boxGeometry args={[3.4, 1.1, 1.3]} />
         <meshStandardMaterial color="#7a4a2a" roughness={0.85} />
       </mesh>
@@ -263,7 +263,7 @@ function Rickshaw({ position, rotation }: { position: [number, number, number]; 
         <meshStandardMaterial color="#2a5fae" roughness={0.5} />
       </mesh>
       {/* Seat box with the painted panel at the back */}
-      <mesh position={[0, 0.95, 0.45]} castShadow>
+      <mesh position={[0, 0.95, 0.45]}>
         <boxGeometry args={[1.15, 0.5, 0.75]} />
         <meshStandardMaterial color="#d9243d" roughness={0.6} />
       </mesh>
@@ -362,7 +362,7 @@ function Benches() {
         [9.4, -7.2, -0.5],
       ].map(([x, z, r], i) => (
         <group key={i} position={[x, 0, z]} rotation-y={r}>
-          <mesh position-y={0.45} castShadow receiveShadow>
+          <mesh position-y={0.45}>
             <boxGeometry args={[2.2, 0.08, 0.45]} />
             <meshStandardMaterial color="#8a5a34" roughness={0.85} />
           </mesh>

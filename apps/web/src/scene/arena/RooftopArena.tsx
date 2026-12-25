@@ -54,7 +54,7 @@ export function RooftopArena() {
     <group>
       <SkyDome map={sky} />
       {/* Roof slab */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2.5]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2.5]}>
         <planeGeometry args={[SIDE_X * 2, 19]} />
         <meshStandardMaterial map={concrete} roughness={0.95} />
       </mesh>
@@ -87,7 +87,7 @@ function Parapet() {
     <group>
       {walls.map((w, i) => (
         <group key={i}>
-          <mesh position={w.pos} castShadow receiveShadow>
+          <mesh position={w.pos}>
             <boxGeometry args={w.size} />
             <meshStandardMaterial color={WALL} roughness={0.95} />
           </mesh>
@@ -106,11 +106,11 @@ function WaterTank() {
   return (
     <group position={[-8.6, 0, -8.6]}>
       {/* Brick plinth */}
-      <mesh position-y={0.4} castShadow receiveShadow>
+      <mesh position-y={0.4}>
         <boxGeometry args={[2.6, 0.8, 2.6]} />
         <meshStandardMaterial color="#a4553c" roughness={0.95} />
       </mesh>
-      <mesh position-y={1.75} castShadow>
+      <mesh position-y={1.75}>
         <cylinderGeometry args={[1.05, 1.05, 1.9, 32]} />
         <meshStandardMaterial color="#1c1c20" roughness={0.55} />
       </mesh>
@@ -132,7 +132,7 @@ function WaterTank() {
 function StairRoom() {
   return (
     <group position={[8.8, 0, -8.6]}>
-      <mesh position-y={1.35} castShadow receiveShadow>
+      <mesh position-y={1.35}>
         <boxGeometry args={[3.4, 2.7, 2.8]} />
         <meshStandardMaterial color={WALL} roughness={0.95} />
       </mesh>
@@ -203,7 +203,7 @@ function WashingLine() {
       <group ref={group} userData={MOVES}>
         {items.map((it, i) => (
           <group key={i} position={[it.x, lineY - 0.05, -9.6]}>
-            <mesh position-y={-it.h / 2} castShadow>
+            <mesh position-y={-it.h / 2}>
               <planeGeometry args={[it.w, it.h]} />
               <meshStandardMaterial map={cloths[it.tex]} side={DoubleSide} roughness={0.9} />
             </mesh>
@@ -226,11 +226,11 @@ function Plants() {
     <group>
       {pots.map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
-          <mesh position-y={0.25} castShadow>
+          <mesh position-y={0.25}>
             <cylinderGeometry args={[0.32, 0.24, 0.5, 14]} />
             <meshStandardMaterial color="#b0563a" roughness={0.9} />
           </mesh>
-          <mesh position-y={0.75} castShadow>
+          <mesh position-y={0.75}>
             <sphereGeometry args={[0.45, 12, 10]} />
             <meshStandardMaterial color={i % 2 ? '#3f8a3a' : '#2f7a46'} roughness={0.9} />
           </mesh>

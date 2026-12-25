@@ -1,5 +1,5 @@
 /**
- * Soft contact shadows under both fighters. The key light's shadow falls behind them, so without
+ * Soft contact shadows under both fighters. The only shadows in the scene: without
  * these the feet look like they hover. They shrink and fade while a fighter is in the air.
  */
 import { useEffect, useMemo, useRef } from 'react'

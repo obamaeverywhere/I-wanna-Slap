@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { PCFShadowMap } from 'three'
 import { useGameStore } from '../state/gameStore'
 import { ArenaScene } from './arena/ArenaScene'
 import { ARENA_LOOKS } from './arena/looks'
@@ -72,7 +71,6 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
       className="game-canvas"
       flat
       dpr={dpr}
-      shadows={{ type: PCFShadowMap }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 34, near: 0.1, far: 120, position: [0, 2, 8] }}
       onCreated={(state) => {

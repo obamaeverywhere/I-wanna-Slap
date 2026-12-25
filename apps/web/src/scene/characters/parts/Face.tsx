@@ -49,12 +49,11 @@ export function FaceMeshes({ refs, a, mats }: { refs: RigRefs; a: CharacterAppea
               position={[s * EYE.x, EYE.y, EYE.z]}
               rotation-y={s * EYE.yaw}
               scale={[RX, RY, RZ]}
-              receiveShadow
               onBeforeRender={() => feedEye(L ? mats.eyeL : mats.eyeR, eye.current, look.current, brow.current, s)}
             />
             {/* Brows: the sculpt's +x end is the outer, tapering one (mirrored on the right). */}
             <group ref={brow} position={[s * 0.126, 0.165, 0.318]} rotation-y={s * 0.24}>
-              <mesh material={mats.toon} geometry={browGeometry(a.browStyle)} scale-x={s} position-y={a.accessories.includes('cap') ? 0 : 0.014} castShadow />
+              <mesh material={mats.toon} geometry={browGeometry(a.browStyle)} scale-x={s} position-y={a.accessories.includes('cap') ? 0 : 0.014} />
             </group>
           </group>
         )

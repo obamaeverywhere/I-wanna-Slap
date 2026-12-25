@@ -30,7 +30,7 @@ export function WeddingArena() {
   const rug = useTexture(() => createRugTexture())
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2]}>
         <circleGeometry args={[16, 64]} />
         <GlossyMaterial map={marble} roughness={0.5} strength={0.9} mirror={0.35} />
       </mesh>
@@ -196,7 +196,7 @@ function CoupleStage() {
   }, [arch])
   return (
     <group position={[0, 0, -9.6]}>
-      <mesh position-y={0.25} receiveShadow castShadow>
+      <mesh position-y={0.25}>
         <boxGeometry args={[7.5, 0.5, 3]} />
         <meshStandardMaterial color="#f4e6c8" roughness={0.6} />
       </mesh>
@@ -206,11 +206,11 @@ function CoupleStage() {
       </mesh>
       {/* Sofa */}
       <group position={[0, 0.5, -0.3]}>
-        <mesh position-y={0.3} castShadow>
+        <mesh position-y={0.3}>
           <boxGeometry args={[2.4, 0.45, 0.9]} />
           <meshStandardMaterial color="#b3122f" roughness={0.5} />
         </mesh>
-        <mesh position={[0, 0.85, -0.4]} castShadow>
+        <mesh position={[0, 0.85, -0.4]}>
           <boxGeometry args={[2.6, 1.2, 0.2]} />
           <meshStandardMaterial color="#d8a630" metalness={0.6} roughness={0.35} />
         </mesh>
@@ -242,7 +242,7 @@ function GuestTables() {
     <group>
       {tables.map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
-          <mesh position-y={0.4} castShadow receiveShadow>
+          <mesh position-y={0.4}>
             <cylinderGeometry args={[0.85, 0.95, 0.8, 24]} />
             <meshStandardMaterial color="#f8f4ec" roughness={0.7} />
           </mesh>

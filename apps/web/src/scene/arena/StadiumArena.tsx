@@ -41,17 +41,17 @@ function Stage() {
   return (
     <group>
       {/* Platform body */}
-      <mesh position-y={-0.3} receiveShadow castShadow>
+      <mesh position-y={-0.3}>
         <cylinderGeometry args={[STAGE_RADIUS, STAGE_RADIUS + 0.2, 0.6, 96]} />
         <meshStandardMaterial color="#2a1840" roughness={0.6} metalness={0.2} />
       </mesh>
       {/* Mat surface */}
-      <mesh rotation-x={-Math.PI / 2} position-y={0.002} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.002}>
         <circleGeometry args={[STAGE_RADIUS, 96]} />
         <meshStandardMaterial map={mat} roughness={0.75} />
       </mesh>
       {/* Padded bumper */}
-      <mesh position-y={0.04} rotation-x={Math.PI / 2} castShadow receiveShadow>
+      <mesh position-y={0.04} rotation-x={Math.PI / 2}>
         <torusGeometry args={[STAGE_RADIUS, 0.13, 16, 128]} />
         <meshPhysicalMaterial color="#ff5a3c" roughness={0.35} clearcoat={0.8} clearcoatRoughness={0.3} />
       </mesh>
@@ -68,7 +68,7 @@ function Stage() {
 
 function Floor({ mirror }: { mirror: boolean }) {
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={FLOOR_Y} receiveShadow>
+    <mesh rotation-x={-Math.PI / 2} position-y={FLOOR_Y}>
       <circleGeometry args={[40, 64]} />
       {mirror ? (
         <Reflector
@@ -98,7 +98,7 @@ function Stands() {
       {STANDS.tiers.map((t, i) => (
         <group key={i}>
           {/* Tread */}
-          <mesh rotation-x={-Math.PI / 2} position-y={t.y} receiveShadow>
+          <mesh rotation-x={-Math.PI / 2} position-y={t.y}>
             <ringGeometry args={[t.r, t.r + STANDS.depth, 64, 1, STANDS.arcStart, STANDS.arcLength]} />
             <meshStandardMaterial color={i % 2 ? '#24163a' : '#2c1b46'} roughness={0.8} side={DoubleSide} />
           </mesh>

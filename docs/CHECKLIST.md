@@ -181,3 +181,4 @@ Cause: this laptop reaches its long-term power limit after about 7 seconds of pl
 - ✅ Sideways phones: smaller clock, pause beside the sound button, fighters framed lower, so the HUD no longer covers heads and pop-ups.
 - ✅ On screens under 385px tall, pause sits left of DODGE instead of overlapping it.
 - ⬜ Checked only with phone-size screens in a desktop browser, not on a real phone.
+- ✅ Removed real-time cast shadows in every arena (long dark shapes on the floor, patches on the fighters; user feedback). Only soft contact spots under the feet remain (`GroundShadows.tsx`).

@@ -644,8 +644,6 @@ const MID: [SkinBone, BoneName, BoneName, Quaternion][] = [
 export function createFigure(geometry: BufferGeometry, toon: Material, number: Material): Figure {
   const mesh = new FigureMesh(geometry, toon)
   const decal = new SkinnedMesh(numberGeometry(), number)
-  mesh.castShadow = mesh.receiveShadow = true
-  decal.receiveShadow = true
   decal.renderOrder = 1
   for (const m of [mesh, decal]) m.frustumCulled = false
   const inverses = BONES.map(() => new Matrix4())

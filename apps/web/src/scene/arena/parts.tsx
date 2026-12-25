@@ -85,7 +85,7 @@ export function GlossyMaterial({ map, roughness, strength, mirror = 0.35, metaln
 /** The fighting floor: a disc the size of the stadium stage, at y = 0. */
 export function FightFloor({ map, radius = STAGE_RADIUS, roughness = 0.8, tint = '#ffffff' }: { map: Texture; radius?: number; roughness?: number; tint?: string }) {
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={0.004} receiveShadow>
+    <mesh rotation-x={-Math.PI / 2} position-y={0.004}>
       <circleGeometry args={[radius, 96]} />
       <meshStandardMaterial map={map} color={tint} roughness={roughness} />
     </mesh>
