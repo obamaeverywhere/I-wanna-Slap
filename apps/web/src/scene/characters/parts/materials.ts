@@ -3,8 +3,8 @@
  * each sculpted vertex names a palette slot, so a whole fighter draws in one call and recolouring
  * is a uniform update (the creator never recompiles shaders or remounts the rig).
  *
- * Look: a standard PBR base whose direct light is remapped to a soft cartoon ramp, warm bounce in
- * the shadows, baked creases and a gentle rim. No drawn outline:
+ * Look: a standard PBR base whose direct light wraps softly around the form (no dark side), a slight
+ * warm tint in folds and a gentle rim. No drawn outline:
  * rim lights separate fighters from the background (black lines looked uneven and broken, worst on phones).
  */
 import { useEffect, useLayoutEffect, useMemo } from 'react'
@@ -50,12 +50,17 @@ const FINISH: [number, number][] = [
   [0.8, 0],
 ]
 
-/** three's physical lighting with N.L bent into a soft two-tone ramp. */
+/**
+ * three's physical lighting with the light wrapped around the form: no hard-edged dark side, just a gentle
+ * falloff (a two-tone cartoon ramp was here before; its dark half read as dirty shadows on the fighters).
+ */
 export const RAMPED_LIGHTS = ShaderChunk.lights_physical_pars_fragment.replace(
   'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-  `float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
-	float ramp = smoothstep( 0.0, 0.34, dotNL );
-	dotNL = mix( dotNL, 0.2 * ramp + 0.57 * smoothstep( 0.12, 0.6, dotNL ) * ramp, 0.75 );`,
+  `float rawNL = dot( geometryNormal, directLight.direction );
+	float dotNL = 0.82 * saturate( rawNL );
+	// Fill past the edge of the light, diffuse only (highlights there would sparkle along the silhouette).
+	float wrapNL = saturate( ( rawNL + 0.6 ) / 1.6 );
+	reflectedLight.directDiffuse += 0.42 * wrapNL * wrapNL * ( 1.0 - saturate( rawNL ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );`,
 )
 
 export interface EyeUniforms {
@@ -133,7 +138,8 @@ diffuseColor.rgb = mix( diffuseColor.rgb, trimColor, trim );
 diffuseColor.rgb *= 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0022, 0.0022 + trimAA, abs( vSurf.w ) ) );
 diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * uBlush, vSurf.z );
 ${eye ? EYE_PAINT : ''}
-vec3 creaseTint = mix( diffuseColor.rgb * vec3( 0.62, 0.42, 0.5 ), vec3( 1.0 ) * diffuseColor.rgb, smoothstep( 0.35, 0.95, crease0 ) );
+// Folds only get a slight warm tint: anything darker reads as dirt at phone size.
+vec3 creaseTint = mix( diffuseColor.rgb * vec3( 0.9, 0.82, 0.84 ), diffuseColor.rgb, smoothstep( 0.35, 0.95, crease0 ) );
 diffuseColor.rgb = creaseTint;`,
       )
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = uFinish[ slot ].x;${eye ? ' roughnessFactor = mix( roughnessFactor, 0.12, eyeOpen );' : ''}`)
