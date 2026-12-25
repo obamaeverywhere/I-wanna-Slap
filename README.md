@@ -23,7 +23,7 @@ npm run build        # production client → apps/web/dist (set VITE_SERVER_URL 
 
 The **Bot name** box on the menu renames your practice opponent. Leave it empty to use the bot's own name.
 
-**Arenas:** the **Arena** button on the menu switches between Slap Stadium, Rooftop (ছাদ), Tea Stall (চায়ের দোকান), Wedding Hall (বিয়ে বাড়ি) and Random (a new arena every match). The choice is saved on the device. Arenas are scenery only: the fighting floor is the same everywhere. Online, each player sees the arena they picked.
+**Arenas:** the **Arena** button on the menu switches between Slap Stadium, Rooftop (ছাদ), Tea Stall (চায়ের দোকান), Wedding Hall (বিয়ে বাড়ি) and Random (a new arena every match). The choice is saved on the device. Online, both players see the room creator's arena, and the creator can change it in the room. Arenas are scenery only: the fighting floor is the same everywhere.
 
 ## Controls
 | Action | Keyboard | Touch | Controller (Xbox / PlayStation) |

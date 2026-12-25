@@ -5,7 +5,7 @@ import { PCFShadowMap } from 'three'
 import { useGameStore } from '../state/gameStore'
 import { ArenaScene } from './arena/ArenaScene'
 import { ARENA_LOOKS } from './arena/looks'
-import { useArena } from '../game/arenas'
+import { useShownArena } from '../game/arenas'
 import { Lighting } from './arena/Lighting'
 import { Fighters } from './Fighters'
 import { CameraRig } from './camera/CameraRig'
@@ -90,7 +90,7 @@ function Scene({ onCanvas }: { onCanvas: (c: HTMLCanvasElement) => void }) {
 
 /** Background colour and fog of the current arena. */
 function ArenaAtmosphere() {
-  const look = ARENA_LOOKS[useArena((s) => s.current)]
+  const look = ARENA_LOOKS[useShownArena()]
   return (
     <>
       <color attach="background" args={[look.background]} />

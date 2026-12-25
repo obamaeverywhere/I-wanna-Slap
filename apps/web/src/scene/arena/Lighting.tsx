@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Environment, Lightformer } from '@react-three/drei'
 import { Object3D } from 'three'
 import { useGameStore } from '../../state/gameStore'
-import { useArena } from '../../game/arenas'
+import { useShownArena } from '../../game/arenas'
 import { ARENA_LOOKS } from './looks'
 
 /**
@@ -17,7 +17,7 @@ export function Lighting() {
   const quality = useGameStore((s) => s.quality)
   const target = useMemo(() => new Object3D(), [])
   const shadowSize = quality === 'high' ? 2048 : 1024
-  const look = ARENA_LOOKS[useArena((s) => s.current)]
+  const look = ARENA_LOOKS[useShownArena()]
 
   return (
     <>

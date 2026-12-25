@@ -1,15 +1,12 @@
 /**
  * Arenas: where the fight happens. Purely visual: every arena has the same fighting floor, so the
  * choice never changes the fight. The choice is saved on this device; "random" picks a new one for
- * every match.
+ * every match. Online, the room creator's arena is shown to both players (see `online`).
  *
  * Scenes live in scene/arena/ (one component per arena), looks (lights, sky, fog) in scene/arena/looks.ts.
  */
 import { create } from 'zustand'
-
-export const ARENA_IDS = ['stadium', 'rooftop', 'teaStall', 'wedding'] as const
-export type ArenaId = (typeof ARENA_IDS)[number]
-export type ArenaChoice = ArenaId | 'random'
+import { ARENA_IDS, type ArenaChoice, type ArenaId } from '@slap/shared'
 
 export const ARENA_INFO: Record<ArenaId, { name: string; bangla: string }> = {
   stadium: { name: 'Slap Stadium', bangla: 'থাপ্পড় স্টেডিয়াম' },
@@ -38,12 +35,21 @@ function randomArena(not?: ArenaId): ArenaId {
 
 interface ArenaStore {
   choice: ArenaChoice
-  /** The arena on screen right now. */
+  /** This device's arena (what 'random' stands for right now). */
   current: ArenaId
+  /** The online room's arena while in the lobby or an online match; it wins over `current`. */
+  online: ArenaId | null
 }
 
 const initial = loadChoice()
-export const useArena = create<ArenaStore>()(() => ({ choice: initial, current: initial === 'random' ? randomArena() : initial }))
+export const useArena = create<ArenaStore>()(() => ({ choice: initial, current: initial === 'random' ? randomArena() : initial, online: null }))
+
+/** The arena on screen. */
+export const useShownArena = (): ArenaId => useArena((s) => s.online ?? s.current)
+
+export function setOnlineArena(online: ArenaId | null) {
+  if (useArena.getState().online !== online) useArena.setState({ online })
+}
 
 export function setArenaChoice(choice: ArenaChoice) {
   try {
@@ -55,11 +61,14 @@ export function setArenaChoice(choice: ArenaChoice) {
   useArena.setState({ choice, current: choice === 'random' ? randomArena(current) : choice })
 }
 
-/** Next option in the menu's cycle (…, Wedding Hall, Random, Slap Stadium, …). */
+/** Next option in the cycle (…, Wedding Hall, Random, Slap Stadium, …). */
+export const nextArenaChoice = (choice: ArenaChoice): ArenaChoice => CHOICES[(CHOICES.indexOf(choice) + 1) % CHOICES.length]!
+
 export function cycleArena() {
-  const { choice } = useArena.getState()
-  setArenaChoice(CHOICES[(CHOICES.indexOf(choice) + 1) % CHOICES.length]!)
+  setArenaChoice(nextArenaChoice(useArena.getState().choice))
 }
+
+export const arenaLabel = (choice: ArenaChoice) => (choice === 'random' ? { name: 'Random', bangla: 'প্রতি ম্যাচে নতুন' } : ARENA_INFO[choice])
 
 /** Called when a match starts: "random" moves to a different arena each time. */
 export function rollArenaForMatch() {

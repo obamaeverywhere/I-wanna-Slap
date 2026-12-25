@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_INTENTS_PER_SECOND, PROTOCOL_VERSION, REACH, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@slap/shared'
+import { ARENA_IDS, MAX_INTENTS_PER_SECOND, PROTOCOL_VERSION, REACH, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@slap/shared'
 import type { JoinResult, SimEvent } from '@slap/shared'
 import { RoomManager, normaliseCode, parseIntentMessage, tokensEqual } from '../rooms'
 import type { CloseReason, Room } from '../rooms'
@@ -287,5 +287,56 @@ describe('helpers', () => {
     expect(normaliseCode(12345678)).toBeNull()
     expect(tokensEqual('abc', 'abc')).toBe(true)
     expect(tokensEqual('abc', 'abcd')).toBe(false)
+  })
+})
+
+describe('arena', () => {
+  it('uses the creator\'s pick for both players, with a safe default', () => {
+    const { rooms } = setup()
+    const a = ok(rooms.create('A', { version: V, appearance: APP, arena: 'wedding' }))
+    const b = ok(rooms.join('B', { version: V, roomCode: a.roomCode, appearance: {}, arena: 'rooftop' }))
+    expect(b.room.arena).toBe('wedding')
+    expect(ok(rooms.create('C', { version: V, appearance: APP })).room.arena).toBe('stadium')
+    expect(ok(rooms.create('D', { version: V, appearance: APP, arena: '__proto__' })).room.arena).toBe('stadium')
+  })
+
+  it('only the creator can change it, only to a known arena, and not during a match', () => {
+    const { rooms, calls } = setup()
+    const { room } = pair(rooms)
+    rooms.setArena('B', { arena: 'rooftop' })
+    rooms.setArena('A', { arena: 'moon' })
+    rooms.setArena('A', null)
+    expect(room.arena).toBe('stadium')
+    const before = calls.state.length
+    rooms.setArena('A', { arena: 'rooftop' })
+    expect(room.arena).toBe('rooftop')
+    expect(calls.state.length).toBe(before + 1)
+    rooms.setReady('A', { ready: true })
+    rooms.setReady('B', { ready: true })
+    rooms.setArena('A', { arena: 'wedding' })
+    expect(room.arena).toBe('rooftop')
+  })
+
+  it('random rolls a different arena when a match starts', () => {
+    const { rooms } = setup()
+    const { room } = pair(rooms)
+    rooms.setArena('A', { arena: 'random' })
+    const lobby = room.arena
+    rooms.setReady('A', { ready: true })
+    rooms.setReady('B', { ready: true })
+    expect(ARENA_IDS).toContain(room.arena)
+    expect(room.arena).not.toBe(lobby)
+    expect(rooms.toRoomState(room).arenaChoice).toBe('random')
+  })
+
+  it('limits how fast it can be changed', () => {
+    const { rooms, calls, advance } = setup()
+    pair(rooms)
+    const before = calls.state.length
+    for (let i = 0; i < 50; i++) rooms.setArena('A', { arena: i % 2 ? 'rooftop' : 'wedding' })
+    expect(calls.state.length - before).toBe(6)
+    advance(1000)
+    rooms.setArena('A', { arena: 'teaStall' })
+    expect(calls.state.length - before).toBe(7)
   })
 })

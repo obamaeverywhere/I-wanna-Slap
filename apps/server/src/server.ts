@@ -243,6 +243,7 @@ export async function createSlapServer(opts: SlapServerOptions = {}): Promise<Sl
     socket.on('room:resume', roomAttempt('room:resume', (req) => rooms.resume(socket.id, req)))
     socket.on('room:ready', safe('room:ready', (req: unknown) => rooms.setReady(socket.id, req)))
     socket.on('room:rematch', safe('room:rematch', () => rooms.rematch(socket.id)))
+    socket.on('room:arena', safe('room:arena', (req: unknown) => rooms.setArena(socket.id, req)))
     socket.on('room:leave', safe('room:leave', () => rooms.leave(socket.id)))
     socket.on('match:intent', safe('match:intent', (msg: unknown) => void rooms.intent(socket.id, msg)))
     socket.on(

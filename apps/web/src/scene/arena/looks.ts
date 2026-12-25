@@ -2,7 +2,7 @@
  * Lighting, background and fog for each arena. The stadium values are the original stage lighting.
  * Rim lights stay on both sides so fighters always keep a bright cartoon outline.
  */
-import type { ArenaId } from '../../game/arenas'
+import type { ArenaId } from '@slap/shared'
 
 type V3 = [number, number, number]
 

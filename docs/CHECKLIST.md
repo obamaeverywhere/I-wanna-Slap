@@ -151,5 +151,5 @@ Built by seven parallel workstreams against shared contracts, then integrated an
 - ✅ Same fighting floor size in every arena, so the choice never changes the fight.
 - ✅ Menu: **Arena** button (beside Graphics, so the menu doesn't grow) cycles the four arenas and Random; the scene behind the menu changes straight away. Saved on the device. Random picks a different arena each match. Works with a controller.
 - ✅ Tested in a test browser: cycling, the scene changing, saving across reloads, Random across matches, Low graphics in every arena, menu fit at 3 screen sizes, fights in each arena; no errors.
-- ⬜ Online, each player sees their own arena (not synced through the server).
+- ✅ Online, both players see the room creator's arena. The creator can change it in the room between matches; the server checks who asks, accepts only known arenas, limits how fast it changes, and rolls Random once per match for both. Tested with two browsers: join, change, Random, match, reconnect, leave; and the new client against the previous server.
 - ⬜ Frame rate in the new arenas is untested on real phones (Low graphics uses fewer buildings, kites, lights and spectators).

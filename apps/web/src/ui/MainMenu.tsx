@@ -8,7 +8,7 @@ import { startPlayerCount, usePlayerCount } from "../net/playerCount";
 import { usePad } from "../game/input/GamepadInput";
 import { PAD_LABELS } from "../game/input/padMap";
 import { setVersus } from "../game/practice/versus";
-import { ARENA_INFO, cycleArena, useArena } from "../game/arenas";
+import { ARENA_INFO, arenaLabel, cycleArena, useArena } from "../game/arenas";
 
 /** Keeps its line free while the number loads, so the buttons never jump under a finger. */
 function PlayerCount() {
@@ -31,7 +31,7 @@ function PlayerCount() {
 function ArenaButton() {
   const choice = useArena((s) => s.choice);
   const current = useArena((s) => s.current);
-  const label = choice === "random" ? "Random" : ARENA_INFO[choice].name;
+  const { name: label, bangla } = arenaLabel(choice);
   return (
     <button
       className="btn btn--ghost menu__arena menu__pair-btn"
@@ -40,7 +40,7 @@ function ArenaButton() {
     >
       <span className="menu__pair-label">
         Arena ·{" "}
-        <span lang="bn">{choice === "random" ? "প্রতি ম্যাচে নতুন" : ARENA_INFO[choice].bangla}</span>
+        <span lang="bn">{bangla}</span>
       </span>
       <strong>{label}</strong>
     </button>

@@ -11,6 +11,7 @@
  *    sessionStorage (per tab) and calls room:resume after a disconnect, within RECONNECT_GRACE_SECONDS.
  */
 import type { CharacterAppearance } from './appearance'
+import type { ArenaChoice, ArenaId } from './arenas'
 import type { FighterIndex, MatchState, MoveDir, SimEvent, SlapPower } from './sim/types'
 
 export const PROTOCOL_VERSION = 2
@@ -50,6 +51,9 @@ export interface RoomState {
   code: string
   status: RoomStatus
   players: RoomPlayerInfo[]
+  /** The arena both players see, and what the creator picked. Missing from servers older than this feature. */
+  arena?: ArenaId
+  arenaChoice?: ArenaChoice
 }
 
 export type JoinResult =
@@ -76,11 +80,13 @@ export interface EventsMessage {
 }
 
 export interface ClientToServerEvents {
-  'room:create': (req: { version: number; appearance: unknown }, ack: (res: JoinResult) => void) => void
+  'room:create': (req: { version: number; appearance: unknown; arena?: ArenaChoice }, ack: (res: JoinResult) => void) => void
   'room:join': (req: { version: number; roomCode: string; appearance: unknown }, ack: (res: JoinResult) => void) => void
   'room:resume': (req: { version: number; roomCode: string; playerToken: string }, ack: (res: JoinResult) => void) => void
   'room:ready': (req: { ready: boolean }) => void
   'room:rematch': () => void
+  /** Room creator only, between matches. */
+  'room:arena': (req: { arena: ArenaChoice }) => void
   'room:leave': () => void
   'match:intent': (msg: IntentMessage) => void
   /** Latency probe: server calls ack immediately. */
