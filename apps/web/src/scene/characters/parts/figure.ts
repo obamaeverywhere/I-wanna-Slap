@@ -5,7 +5,7 @@
  *
  * Proportions never rebuild geometry: they live in the bone inverses (see `updateInverses`).
  */
-import { BufferAttribute, BufferGeometry, Euler, Matrix4, Object3D, Quaternion, Skeleton, SkinnedMesh, SphereGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3, Vector2, Vector3, type Bone, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, Euler, Matrix4, Object3D, Quaternion, Skeleton, SkinnedMesh, SphereGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type Bone, type Material } from 'three'
 import type { Accessory, BottomStyle, BrowStyle, CharacterAppearance, FaceShape, HairStyle, TopStyle } from '@slap/shared'
 import { RIG, type BoneName, type RigBones } from '../rig'
 import {
@@ -52,7 +52,7 @@ import {
   skull,
   type Hat,
 } from './headFields'
-import { inkView, SLOT } from './materials'
+import { SLOT } from './materials'
 import { MOUTHS, type MouthShape } from './textures'
 import { project, sculpt, sstep, type Field, type Piece, type SculptOptions, type V3 } from './sculpt'
 
@@ -623,7 +623,6 @@ class FigureMesh extends SkinnedMesh {
 
 export interface Figure {
   mesh: SkinnedMesh
-  outline: SkinnedMesh
   decal: SkinnedMesh
   /** Connects the meshes to the rig's bone groups (once they are mounted). */
   bind(b: RigBones, a: CharacterAppearance): void
@@ -642,19 +641,13 @@ const MID: [SkinBone, BoneName, BoneName, Quaternion][] = [
   ['RightKneeMid', 'RightUpLeg', 'RightLeg', identity],
 ]
 
-const viewSize = new Vector2()
-
-export function createFigure(geometry: BufferGeometry, toon: Material, ink: Material, number: Material): Figure {
+export function createFigure(geometry: BufferGeometry, toon: Material, number: Material): Figure {
   const mesh = new FigureMesh(geometry, toon)
-  const outline = new SkinnedMesh(geometry, ink)
-  outline.onBeforeRender = (renderer) => {
-    inkView.value = renderer.getDrawingBufferSize(viewSize).y
-  }
   const decal = new SkinnedMesh(numberGeometry(), number)
   mesh.castShadow = mesh.receiveShadow = true
   decal.receiveShadow = true
   decal.renderOrder = 1
-  for (const m of [mesh, outline, decal]) m.frustumCulled = false
+  for (const m of [mesh, decal]) m.frustumCulled = false
   const inverses = BONES.map(() => new Matrix4())
   let skeleton: Skeleton | null = null
 
@@ -691,7 +684,6 @@ export function createFigure(geometry: BufferGeometry, toon: Material, ink: Mate
 
   return {
     mesh,
-    outline,
     decal,
     setProportions,
     bind(b, a) {
@@ -705,7 +697,7 @@ export function createFigure(geometry: BufferGeometry, toon: Material, ink: Mate
       // Skeleton only reads matrixWorld, so the rig's plain groups work as bones.
       skeleton?.dispose()
       skeleton = new Skeleton(BONES.map((n) => helpers.get(n) ?? b[n as BoneName]) as unknown as Bone[], inverses)
-      for (const m of [mesh, outline, decal]) m.bind(skeleton, new Matrix4())
+      for (const m of [mesh, decal]) m.bind(skeleton, new Matrix4())
     },
     dispose() {
       skeleton?.dispose()

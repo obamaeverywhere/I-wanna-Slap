@@ -176,7 +176,7 @@ Cause: this laptop reaches its long-term power limit after about 7 seconds of pl
 - ⬜ Not tested on a real phone, a dedicated graphics card or a high-refresh screen. Online, your own moves still wait for the server (network delay plus about 83 ms).
 
 ## Phone picture 2026-12-25
-- ✅ Ink outlines never get thinner than about a pixel and a half (`inkView` in `parts/materials.ts`); at a phone's lower sharpness they broke into dots.
+- ✅ Removed the black outline around fighters: it looked uneven and broken, worst on phones (user feedback). Rim lights separate them from the background.
 - ✅ Phones keep 4x edge smoothing at every sharpness level, and the picture never goes below 1.25 pixels per CSS pixel on fine screens (Low could reach 518x252).
 - ✅ Sideways phones: smaller clock, pause beside the sound button, fighters framed lower, so the HUD no longer covers heads and pop-ups.
 - ✅ On screens under 385px tall, pause sits left of DODGE instead of overlapping it.

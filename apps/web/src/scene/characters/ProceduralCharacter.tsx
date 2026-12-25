@@ -41,13 +41,13 @@ export function ProceduralCharacter({
   const bw = p.bodyWidth
   const arm = p.armLength
 
-  // ---- Sculpted figure: one skinned mesh (plus ink outline on High and the jersey number). ----
+  // ---- Sculpted figure: one skinned mesh (plus the jersey number). ----
   const low = useGameStore((s) => s.quality === 'low')
   const key = figureKey(appearance, low)
   const geometry = useMemo(() => acquireFigure(appearance, low), [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  const figure = useMemo(() => createFigure(geometry, mats.toon, mats.ink, mats.number), [mats]) // eslint-disable-line react-hooks/exhaustive-deps
+  const figure = useMemo(() => createFigure(geometry, mats.toon, mats.number), [mats]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    figure.mesh.geometry = figure.outline.geometry = geometry
+    figure.mesh.geometry = geometry
     retainFigure(key)
     return () => releaseFigure(key)
   }, [figure, geometry, key])
@@ -131,7 +131,6 @@ export function ProceduralCharacter({
 
       {/* After the bones, so their matrices are current when the skin reads them. */}
       <primitive object={figure.mesh} />
-      {!low && <primitive object={figure.outline} />}
       {appearance.topStyle === 'jersey' && <primitive object={figure.decal} />}
     </group>
   )

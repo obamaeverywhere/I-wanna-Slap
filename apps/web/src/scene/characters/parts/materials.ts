@@ -4,10 +4,11 @@
  * is a uniform update (the creator never recompiles shaders or remounts the rig).
  *
  * Look: a standard PBR base whose direct light is remapped to a soft cartoon ramp, warm bounce in
- * the shadows, baked creases and a gentle rim. On High a dark inverted hull adds an ink outline.
+ * the shadows, baked creases and a gentle rim. No drawn outline:
+ * rim lights separate fighters from the background (black lines looked uneven and broken, worst on phones).
  */
 import { useEffect, useLayoutEffect, useMemo } from 'react'
-import { BackSide, Color, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three'
+import { Color, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three'
 import type { CharacterAppearance } from '@slap/shared'
 import { jerseyNumberTexture } from './textures'
 
@@ -150,33 +151,6 @@ diffuseColor.rgb = creaseTint;`,
   return m
 }
 
-/** Elbow helper bones (see BONES in figure.ts): the line thins out there so folds stay clean. */
-const ELBOWS = [12, 22]
-
-/** Height of the drawn picture in pixels (figure.ts keeps it current). */
-export const inkView = { value: 1080 }
-
-/**
- * Ink outline: back faces pushed out along the normal. On small or less sharp pictures the line would be thinner
- * than a pixel and break into dots, so it never gets thinner than about a pixel and a half.
- */
-function outlineMaterial(width: number) {
-  const m = new MeshBasicMaterial({ color: '#1a0d1c', side: BackSide, fog: true })
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uInkView = inkView
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; uniform float uInkView;').replace('#include <begin_vertex>', `float ink = ${width.toFixed(4)};
-float inkDist = -( viewMatrix * modelMatrix * vec4( 0.0, 1.0, 0.0, 1.0 ) ).z;
-float inkPixel = 2.0 * inkDist / ( projectionMatrix[ 1 ][ 1 ] * uInkView * length( modelMatrix[ 1 ].xyz ) );
-ink = max( ink, min( 1.5 * inkPixel, 0.02 ) );
-for ( int i = 0; i < 4; i ++ ) if ( int( skinIndex[ i ] + 0.5 ) == ${ELBOWS[0]} || int( skinIndex[ i ] + 0.5 ) == ${ELBOWS[1]} ) ink *= 1.0 - smoothstep( 0.0, 0.2, skinWeight[ i ] );
-// No line along a top's piped openings, where it would fight with the skin underneath.
-if ( int( surf.x + 0.01 ) == ${SLOT.top} ) ink *= 1.0 - smoothstep( -0.012, 0.0, surf.w );
-vec3 transformed = position + normal * ink;`)
-  }
-  m.customProgramCacheKey = () => `slap-ink-${width}`
-  return m
-}
-
 function createMaterials() {
   const shared: Shared = {
     uPalette: { value: Array.from({ length: SLOTS }, () => new Color()) },
@@ -194,7 +168,6 @@ function createMaterials() {
     toon: toonMaterial(shared),
     eyeMatL: toonMaterial(shared, eyeL),
     eyeMatR: toonMaterial(shared, eyeR),
-    ink: outlineMaterial(0.0085),
     mouth: new MeshStandardMaterial({ roughness: 0.6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     lens: new MeshStandardMaterial({ color: '#d8f3ff', roughness: 0.05, transparent: true, opacity: 0.16, depthWrite: false }),
     number: new MeshStandardMaterial({ roughness: 0.85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -246,7 +219,7 @@ export function useCharacterMaterials(a: CharacterAppearance, jerseyNumber: numb
 
   useEffect(
     () => () => {
-      for (const m of [mats.toon, mats.eyeMatL, mats.eyeMatR, mats.ink, mats.mouth, mats.lens, mats.number]) m.dispose()
+      for (const m of [mats.toon, mats.eyeMatL, mats.eyeMatR, mats.mouth, mats.lens, mats.number]) m.dispose()
     },
     [mats],
   )
